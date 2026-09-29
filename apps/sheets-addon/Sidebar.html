@@ -5,34 +5,70 @@
     <style>
       body { font-family: Arial, sans-serif; padding: 16px; }
       h2 { margin-top: 0; }
-      .muted { color: #666; font-size: 13px; line-height: 1.4; }
-      button { width: 100%; padding: 10px; margin-top: 12px; cursor: pointer; }
-      code { word-break: break-all; }
+      label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; }
+      textarea, input { box-sizing: border-box; width: 100%; padding: 8px; font: inherit; }
+      textarea { min-height: 150px; resize: vertical; }
+      button { width: 100%; padding: 10px; margin-top: 10px; cursor: pointer; }
+      .muted { color: #666; font-size: 12px; line-height: 1.4; }
+      .status { margin-top: 12px; white-space: pre-wrap; }
     </style>
   </head>
   <body>
     <h2>Postdata</h2>
-    <p>PostgreSQL → Google Sheets reporting.</p>
-    <p class="muted">
-      The v1 shell is connected to the Postdata API. Database connections,
-      SQL preview, imports, and schedules will be added behind this boundary.
-    </p>
+    <p class="muted">PostgreSQL → Google Sheets reporting.</p>
 
     <button onclick="checkApi()">Check API</button>
-    <p id="status" class="muted"></p>
+
+    <label for="connectionId">Connection ID</label>
+    <input id="connectionId" placeholder="Saved connection ID">
+
+    <label for="sql">Read-only SQL</label>
+    <textarea id="sql" placeholder="SELECT * FROM public.leads LIMIT 100"></textarea>
+
+    <label for="sheetName">Destination sheet</label>
+    <input id="sheetName" value="Postdata Report">
+
+    <button onclick="runQuery()">Run query → Sheet</button>
+    <p id="status" class="status muted"></p>
 
     <script>
+      function setStatus(message) {
+        document.getElementById("status").textContent = message;
+      }
+
       function checkApi() {
-        document.getElementById("status").textContent = "Checking API…";
+        setStatus("Checking API…");
         google.script.run
-          .withSuccessHandler(function (message) {
-            document.getElementById("status").textContent = message;
-          })
-          .withFailureHandler(function (error) {
-            document.getElementById("status").textContent =
-              "Error: " + error.message;
-          })
+          .withSuccessHandler(setStatus)
+          .withFailureHandler(function(error) { setStatus("Error: " + error.message); })
           .checkPostdataApiFromSidebar();
+      }
+
+      function runQuery() {
+        const request = {
+          connectionId: document.getElementById("connectionId").value.trim(),
+          sql: document.getElementById("sql").value,
+          maxRows: 1000
+        };
+
+        if (!request.connectionId) return setStatus("Enter a connection ID.");
+        if (!request.sql.trim()) return setStatus("Enter a SQL query.");
+
+        setStatus("Running query…");
+        google.script.run
+          .withSuccessHandler(function(report) {
+            google.script.run
+              .withSuccessHandler(function(result) {
+                setStatus(
+                  "Imported " + result.rowCount + " rows into " +
+                  result.sheetName + (result.truncated ? " (truncated)." : ".")
+                );
+              })
+              .withFailureHandler(function(error) { setStatus("Sheet error: " + error.message); })
+              .writeReportToSheetFromSidebar(document.getElementById("sheetName").value, report);
+          })
+          .withFailureHandler(function(error) { setStatus("Query error: " + error.message); })
+          .queryPostdataReportFromSidebar(request);
       }
     </script>
   </body>
