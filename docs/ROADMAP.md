@@ -6,38 +6,47 @@
 - [x] project skills
 - [x] architecture context
 - [x] CI foundation
-- [ ] Google Cloud project
-- [ ] standard Apps Script Cloud project association
-- [ ] service accounts/IAM
-- [ ] Secret Manager
+- [x] Google Cloud provisioning scripts
+- [x] dedicated runtime/scheduler service-account scripts
+- [x] Secret Manager integration
+- [x] Firestore connection metadata store
+- [x] Google OIDC user authentication design and implementation
+- [ ] Execute cloud provisioning in the target Google Cloud project
 
 ## Phase 1 — First vertical slice
-- [ ] Apps Script add-on shell
-- [ ] Cloud Run API skeleton
-- [ ] authenticated identity
-- [ ] PostgreSQL connection test
-- [ ] safe SQL preview
-- [ ] Sheets import
+- [x] Apps Script add-on shell
+- [x] Cloud Run API skeleton
+- [x] authenticated identity
+- [x] PostgreSQL connection test
+- [x] safe SQL report execution
+- [x] Sheets import
+- [x] connection creation API
 
 ## Phase 2 — Product workflow
-- [ ] connection persistence
+- [x] connection persistence
 - [ ] report persistence
-- [ ] manual refresh
+- [ ] manual refresh UX
 - [ ] execution history
 - [ ] scheduled refresh
+- [ ] connection management UI
 
 ## Phase 3 — Production
-- [ ] Cloud Run production deployment
-- [ ] Cloud Scheduler
+- [x] Cloud Run deployment script
+- [x] Cloud Scheduler IAM setup script
+- [ ] Cloud Run production deployment executed
+- [ ] Cloud Scheduler jobs provisioned
 - [ ] observability
 - [ ] security hardening
-- [ ] end-to-end test suite
+- [ ] end-to-end production test suite
 
 ## Phase 4 — Marketplace
-- [ ] Marketplace SDK configuration
-- [ ] unpublished testing
-- [ ] listing assets
-- [ ] OAuth review preparation
+- [x] Marketplace configuration documentation
+- [x] Apps Script manifest scope configuration
+- [ ] standard Google Cloud project linked to Apps Script
+- [ ] Marketplace SDK configuration in Google Cloud
+- [ ] unpublished add-on testing
+- [ ] listing assets/privacy/support pages
+- [ ] OAuth verification if required
 - [ ] Marketplace submission
 
 ## Post-v1
