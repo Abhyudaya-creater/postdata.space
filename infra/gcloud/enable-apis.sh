@@ -10,8 +10,10 @@ gcloud services enable \
   cloudscheduler.googleapis.com \
   secretmanager.googleapis.com \
   artifactregistry.googleapis.com \
+  firestore.googleapis.com \
   sheets.googleapis.com \
   drive.googleapis.com \
-  script.googleapis.com
+  script.googleapis.com \
+  appsmarket.googleapis.com
 
-echo "Core Postdata APIs enabled for $GOOGLE_CLOUD_PROJECT"
+echo "Postdata APIs enabled for $GOOGLE_CLOUD_PROJECT"
