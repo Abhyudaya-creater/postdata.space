@@ -6,7 +6,9 @@
   "scripts": {
     "check": "npm run typecheck && npm run test",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "tsc",
+    "start": "node dist/services/api/src/server.js"
   },
   "engines": {
     "node": ">=20"
