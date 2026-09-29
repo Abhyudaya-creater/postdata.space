@@ -1,34 +1,19 @@
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { validatePostgresConnection } from "./connection.js";
 import { testPostgresConnection } from "./postgres.js";
 import { createConnection, resolveStoredConnection } from "./connection-service.js";
-import { InMemoryConnectionMetadataStore } from "./connection-store.js";
-import { EnvironmentSecretStore } from "./secret-store.js";
+import { FirestoreConnectionMetadataStore } from "./connection-store.js";
+import { GoogleSecretManagerStore } from "./secret-store.js";
 import { executeReadOnlyReport } from "./report.js";
+import { authenticateApiRequest, type AuthenticatedUser } from "./auth.js";
 
 const MAX_BODY_BYTES = 1_000_000;
 
-export type AuthResult =
-  | { authorized: true }
-  | { authorized: false; status: 401 | 503; body: { error: string; message: string } };
+const metadataStore = new FirestoreConnectionMetadataStore();
+const secretStore = new GoogleSecretManagerStore();
 
-function constantTimeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
-export function authorizeApiRequest(request: IncomingMessage): AuthResult {
-  const expected = process.env.POSTDATA_API_SHARED_SECRET;
-  if (!expected) return { authorized: false, status: 503, body: { error: "AUTH_NOT_CONFIGURED", message: "API authentication is not configured." } };
-
-  const authorization = request.headers.authorization ?? "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-  if (!token || !constantTimeEqual(token, expected)) {
-    return { authorized: false, status: 401, body: { error: "UNAUTHORIZED", message: "A valid API authorization token is required." } };
-  }
-  return { authorized: true };
+export async function authenticateRequest(request: IncomingMessage) {
+  return authenticateApiRequest(request);
 }
 
 export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -47,22 +32,33 @@ export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 
 export async function handleTestConnection(body: unknown) {
   const validation = validatePostgresConnection(body);
-  if (!validation.valid) return { status: 400, body: { error: "VALIDATION_ERROR", details: validation.errors } };
+  if (!validation.valid) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", details: validation.errors } };
+  }
+
   const result = await testPostgresConnection(validation.value);
   if (!result.ok) return { status: 503, body: { error: result.code, message: result.message } };
   return { status: 200, body: result };
 }
 
-const metadataStore = new InMemoryConnectionMetadataStore();
-const secretStore = new EnvironmentSecretStore();
-
-export async function handleCreateConnection(body: unknown) {
-  const result = await createConnection(body, metadataStore, secretStore);
-  if (!result.ok) return { status: result.status, body: { error: result.error, ...(result.details ? { details: result.details } : {}) } };
-  return { status: 201, body: result.connection };
+export async function handleCreateConnection(body: unknown, user: AuthenticatedUser) {
+  const result = await createConnection(body, user.subject, metadataStore, secretStore);
+  if (!result.ok) {
+    return {
+      status: result.status,
+      body: { error: result.error, ...(result.details ? { details: result.details } : {}) },
+    };
+  }
+  return {
+    status: 201,
+    body: {
+      ...result.connection,
+      ownerSubject: undefined,
+    },
+  };
 }
 
-export async function handleQueryReport(body: unknown) {
+export async function handleQueryReport(body: unknown, user: AuthenticatedUser) {
   if (!body || typeof body !== "object") {
     return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
   }
@@ -76,8 +72,16 @@ export async function handleQueryReport(body: unknown) {
   }
 
   try {
-    const connection = await resolveStoredConnection(value.connectionId, metadataStore, secretStore);
-    if (!connection) return { status: 404, body: { error: "CONNECTION_NOT_FOUND", message: "Connection was not found." } };
+    const connection = await resolveStoredConnection(
+      value.connectionId,
+      user.subject,
+      metadataStore,
+      secretStore,
+    );
+
+    if (!connection) {
+      return { status: 404, body: { error: "CONNECTION_NOT_FOUND", message: "Connection was not found." } };
+    }
 
     const result = await executeReadOnlyReport({
       connection,
@@ -87,8 +91,12 @@ export async function handleQueryReport(body: unknown) {
     });
 
     if (!result.ok) {
-      return { status: result.code === "INVALID_SQL" ? 400 : 503, body: { error: result.code, message: result.message } };
+      return {
+        status: result.code === "INVALID_SQL" ? 400 : 503,
+        body: { error: result.code, message: result.message },
+      };
     }
+
     return { status: 200, body: result.result };
   } catch {
     return { status: 503, body: { error: "QUERY_FAILED", message: "The report query could not be executed." } };
