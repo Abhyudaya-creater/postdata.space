@@ -7,8 +7,14 @@ import {
   handleTestConnection,
   readJsonBody,
 } from "./routes.js";
+import type { AuthenticatedUser } from "./auth.js";
 
 const port = Number(process.env.PORT ?? "8080");
+
+type ProtectedHandler = (
+  body: unknown,
+  user: AuthenticatedUser,
+) => Promise<{ status: number; body: unknown }>;
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.statusCode = status;
@@ -23,7 +29,7 @@ function requestPath(request: IncomingMessage): string {
 async function handleProtected(
   request: IncomingMessage,
   response: ServerResponse,
-  handler: (body: unknown, user: NonNullable<Awaited<ReturnType<typeof authenticateRequest>> extends infer R ? R : never>) => Promise<{status:number;body:unknown}>,
+  handler: ProtectedHandler,
 ): Promise<void> {
   const auth = await authenticateRequest(request);
   if (!auth.authenticated) {
@@ -57,12 +63,12 @@ const server = createServer((request, response) => {
   }
 
   if (request.method === "POST" && path === "/api/v1/connections") {
-    void handleProtected(request, response, async (body, user) => handleCreateConnection(body, user));
+    void handleProtected(request, response, handleCreateConnection);
     return;
   }
 
   if (request.method === "POST" && path === "/api/v1/reports/query") {
-    void handleProtected(request, response, async (body, user) => handleQueryReport(body, user));
+    void handleProtected(request, response, handleQueryReport);
     return;
   }
 
