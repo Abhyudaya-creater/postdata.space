@@ -1,0 +1,105 @@
+# Postdata / Kylas PostgreSQL MCP Toolbox configuration
+#
+# This configuration is intentionally read-only.
+# Set the POSTGRES_* environment variables in the environment that launches
+# the MCP server. Do NOT put the database password in this file.
+#
+# The database account used here should also be a dedicated PostgreSQL
+# read-only account.
+
+kind: source
+name: kylas-postgres
+type: postgres
+host: ${POSTGRES_HOST}
+port: ${POSTGRES_PORT:5432}
+database: ${POSTGRES_DATABASE}
+user: ${POSTGRES_USER}
+password: ${POSTGRES_PASSWORD}
+readOnly: true
+connectTimeout: 10
+---
+
+kind: tool
+name: database_overview
+type: postgres-database-overview
+source: kylas-postgres
+description: >-
+  Read-only overview of the connected PostgreSQL server. Use this to verify
+  connectivity and inspect PostgreSQL version and connection state.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: tool
+name: list_schemas
+type: postgres-list-schemas
+source: kylas-postgres
+description: >-
+  List user-defined PostgreSQL schemas. Use this before exploring tables when
+  the active schema is unknown.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: tool
+name: list_tables
+type: postgres-list-tables
+source: kylas-postgres
+description: >-
+  List PostgreSQL tables and their schema information. Use this to discover
+  available tables before generating reporting SQL.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: tool
+name: list_indexes
+type: postgres-list-indexes
+source: kylas-postgres
+description: >-
+  List PostgreSQL indexes. Use this to understand keys and indexing relevant
+  to query planning and joins.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: tool
+name: list_views
+type: postgres-list-views
+source: kylas-postgres
+description: >-
+  List PostgreSQL views. Use this to identify existing reporting or derived
+  views before creating new SQL.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: tool
+name: execute_readonly_sql
+type: postgres-execute-sql
+source: kylas-postgres
+description: >-
+  Execute a PostgreSQL SQL statement against the Kylas database for development
+  and schema/data investigation. READ-ONLY ONLY. Use SELECT, WITH, EXPLAIN,
+  and metadata queries. Never attempt INSERT, UPDATE, DELETE, MERGE, DROP,
+  ALTER, CREATE, TRUNCATE, GRANT, REVOKE, or other mutating statements.
+  The source is locked read-only as a second layer of protection.
+annotations:
+  readOnlyHint: true
+  destructiveHint: false
+---
+
+kind: toolset
+name: kylas_readonly
+tools:
+  - database_overview
+  - list_schemas
+  - list_tables
+  - list_indexes
+  - list_views
+  - execute_readonly_sql

@@ -1,12 +1,3 @@
-node_modules/
-dist/
-build/
-coverage/
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-credentials.json
-service-account*.json
-.DS_Store
+# MCP / database credentials
+mcp/.env
+*.env
