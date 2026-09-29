@@ -3,8 +3,7 @@ const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
 function getPostdataConfig_() {
   const props = SCRIPT_PROPERTIES;
   return {
-    baseUrl: (props.getProperty("POSTDATA_API_BASE_URL") || "").replace(/\/$/, ""),
-    apiToken: props.getProperty("POSTDATA_API_SHARED_SECRET") || "",
+    baseUrl: (props.getProperty("POSTDATA_API_BASE_URL") || "").replace(/\/$/, "")
   };
 }
 
@@ -48,7 +47,6 @@ function queryPostdataReportFromSidebar(request) {
   if (!request || typeof request !== "object") throw new Error("Invalid report request.");
   const config = getPostdataConfig_();
   if (!config.baseUrl) throw new Error("POSTDATA_API_BASE_URL is not configured.");
-  if (!config.apiToken) throw new Error("POSTDATA_API_SHARED_SECRET is not configured.");
 
   const response = fetchPostdata_("/api/v1/reports/query", "post", request);
   const code = response.getResponseCode();
@@ -104,10 +102,11 @@ function fetchPostdata_(path, method, body) {
   const options = {
     method: method,
     muteHttpExceptions: true,
-    headers: {},
+    headers: {
+      Authorization: "Bearer " + ScriptApp.getIdentityToken()
+    }
   };
 
-  if (config.apiToken) options.headers.Authorization = "Bearer " + config.apiToken;
   if (body !== undefined) {
     options.contentType = "application/json";
     options.payload = JSON.stringify(body);
