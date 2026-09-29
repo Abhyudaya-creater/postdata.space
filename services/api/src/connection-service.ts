@@ -39,6 +39,7 @@ export async function createConnection(
       ssl: connectionInput.ssl,
     },
     secretRef,
+    connectionId,
   );
 
   return { ok: true, connection: metadata };
