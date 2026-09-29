@@ -1,5 +1,12 @@
-const POSTDATA_API_BASE_URL = PropertiesService.getScriptProperties()
-  .getProperty("POSTDATA_API_BASE_URL");
+const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
+
+function getPostdataConfig_() {
+  const props = SCRIPT_PROPERTIES;
+  return {
+    baseUrl: (props.getProperty("POSTDATA_API_BASE_URL") || "").replace(/\/$/, ""),
+    apiToken: props.getProperty("POSTDATA_API_SHARED_SECRET") || "",
+  };
+}
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -12,29 +19,107 @@ function onOpen() {
 
 function showSidebar() {
   const template = HtmlService.createTemplateFromFile("Sidebar");
-  template.apiBaseUrl = POSTDATA_API_BASE_URL || "";
-  SpreadsheetApp.getUi().showSidebar(
-    template.evaluate().setTitle("Postdata")
-  );
+  template.apiBaseUrl = getPostdataConfig_().baseUrl;
+  SpreadsheetApp.getUi().showSidebar(template.evaluate().setTitle("Postdata"));
 }
 
 function checkPostdataApi() {
-  if (!POSTDATA_API_BASE_URL) {
-    SpreadsheetApp.getUi().alert(
-      "Postdata API URL is not configured. Set POSTDATA_API_BASE_URL in Script Properties."
-    );
+  const config = getPostdataConfig_();
+  if (!config.baseUrl) {
+    SpreadsheetApp.getUi().alert("Set POSTDATA_API_BASE_URL in Script Properties.");
     return;
   }
 
-  const response = UrlFetchApp.fetch(
-    POSTDATA_API_BASE_URL.replace(/\/$/, "") + "/health",
-    {
-      method: "get",
-      muteHttpExceptions: true,
-    }
-  );
+  const response = fetchPostdata_("/health", "get");
+  SpreadsheetApp.getUi().alert("Postdata API: HTTP " + response.getResponseCode());
+}
 
-  SpreadsheetApp.getUi().alert(
-    "Postdata API: HTTP " + response.getResponseCode()
-  );
+function checkPostdataApiFromSidebar() {
+  const config = getPostdataConfig_();
+  if (!config.baseUrl) throw new Error("POSTDATA_API_BASE_URL is not configured.");
+
+  const response = fetchPostdata_("/health", "get");
+  const code = response.getResponseCode();
+  if (code < 200 || code >= 300) throw new Error("Postdata API returned HTTP " + code);
+  return "Postdata API is reachable.";
+}
+
+function queryPostdataReportFromSidebar(request) {
+  if (!request || typeof request !== "object") throw new Error("Invalid report request.");
+  const config = getPostdataConfig_();
+  if (!config.baseUrl) throw new Error("POSTDATA_API_BASE_URL is not configured.");
+  if (!config.apiToken) throw new Error("POSTDATA_API_SHARED_SECRET is not configured.");
+
+  const response = fetchPostdata_("/api/v1/reports/query", "post", request);
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    throw new Error(body.message || body.error || "Postdata report query failed.");
+  }
+
+  return body;
+}
+
+function writeReportToSheetFromSidebar(sheetName, report) {
+  if (!report || !Array.isArray(report.columns) || !Array.isArray(report.rows)) {
+    throw new Error("Invalid report response.");
+  }
+
+  const name = String(sheetName || "Postdata Report").trim() || "Postdata Report";
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = spreadsheet.getSheetByName(name);
+  if (!sheet) sheet = spreadsheet.insertSheet(name);
+
+  sheet.clearContents();
+
+  const headers = report.columns.map(function(column) { return column.name; });
+  if (headers.length) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+
+  if (report.rows.length && headers.length) {
+    sheet.getRange(2, 1, report.rows.length, headers.length).setValues(
+      report.rows.map(function(row) {
+        return headers.map(function(_, index) {
+          const value = row[index];
+          if (value === null || value === undefined) return "";
+          if (typeof value === "object") return JSON.stringify(value);
+          return value;
+        });
+      })
+    );
+  }
+
+  if (headers.length) sheet.setFrozenRows(1);
+  return {
+    sheetName: sheet.getName(),
+    rowCount: report.rows.length,
+    truncated: Boolean(report.truncated),
+  };
+}
+
+function fetchPostdata_(path, method, body) {
+  const config = getPostdataConfig_();
+  if (!config.baseUrl) throw new Error("POSTDATA_API_BASE_URL is not configured.");
+
+  const options = {
+    method: method,
+    muteHttpExceptions: true,
+    headers: {},
+  };
+
+  if (config.apiToken) options.headers.Authorization = "Bearer " + config.apiToken;
+  if (body !== undefined) {
+    options.contentType = "application/json";
+    options.payload = JSON.stringify(body);
+  }
+
+  return UrlFetchApp.fetch(config.baseUrl + path, options);
+}
+
+function parseJson_(text) {
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    throw new Error("Postdata API returned an invalid JSON response.");
+  }
 }
