@@ -1,15 +1,65 @@
+import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { validatePostgresConnection } from "./connection.js";
 import { testPostgresConnection } from "./postgres.js";
 
+const MAX_BODY_BYTES = 1_000_000;
+
+export type AuthResult =
+  | { authorized: true }
+  | { authorized: false; status: 401 | 503; body: { error: string; message: string } };
+
+function constantTimeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+export function authorizeApiRequest(request: IncomingMessage): AuthResult {
+  const expected = process.env.POSTDATA_API_SHARED_SECRET;
+
+  if (!expected) {
+    return {
+      authorized: false,
+      status: 503,
+      body: {
+        error: "AUTH_NOT_CONFIGURED",
+        message: "API authentication is not configured.",
+      },
+    };
+  }
+
+  const authorization = request.headers.authorization ?? "";
+  const prefix = "Bearer ";
+  const token = authorization.startsWith(prefix) ? authorization.slice(prefix.length).trim() : "";
+
+  if (!token || !constantTimeEqual(token, expected)) {
+    return {
+      authorized: false,
+      status: 401,
+      body: {
+        error: "UNAUTHORIZED",
+        message: "A valid API authorization token is required.",
+      },
+    };
+  }
+
+  return { authorized: true };
+}
+
 export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
+  let size = 0;
 
   for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    if (Buffer.concat(chunks).length > 1_000_000) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+
+    if (size > MAX_BODY_BYTES) {
       throw new Error("Request body is too large.");
     }
+
+    chunks.push(buffer);
   }
 
   const raw = Buffer.concat(chunks).toString("utf8");
