@@ -3,8 +3,8 @@ import type { IncomingMessage } from "node:http";
 
 export type AuthenticatedUser = {
   subject: string;
-  email?: string;
-  emailVerified?: boolean;
+  email?: string | undefined;
+  emailVerified?: boolean | undefined;
 };
 
 export type AuthResult =

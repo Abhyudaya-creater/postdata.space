@@ -2,11 +2,12 @@
   "name": "postdata",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "description": "Postdata — PostgreSQL to Google Sheets Workspace add-on",
   "scripts": {
-    "check": "npm run typecheck && npm run test",
+    "check": "npm run typecheck && npm run build && npm run test",
     "typecheck": "tsc --noEmit",
-    "test": "node --test",
+    "test": "node --test dist/tests",
     "build": "tsc",
     "start": "node dist/services/api/src/server.js"
   },

@@ -3,6 +3,11 @@ import { health } from "./health.js";
 import {
   authenticateRequest,
   handleCreateConnection,
+  handleGetDiscoveryCatalog,
+  handleGetSemanticCatalog,
+  handlePostDiscoveryCatalog,
+  handlePostSemanticCatalog,
+  handlePreviewReport,
   handleQueryReport,
   handleTestConnection,
   readJsonBody,
@@ -16,14 +21,23 @@ type ProtectedHandler = (
   user: AuthenticatedUser,
 ) => Promise<{ status: number; body: unknown }>;
 
+type ProtectedGetHandler = (
+  query: URLSearchParams,
+  user: AuthenticatedUser,
+) => Promise<{ status: number; body: unknown }>;
+
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.statusCode = status;
   response.setHeader("content-type", "application/json; charset=utf-8");
   response.end(JSON.stringify(body));
 }
 
+function requestUrl(request: IncomingMessage): URL {
+  return new URL(request.url ?? "/", "http://postdata.local");
+}
+
 function requestPath(request: IncomingMessage): string {
-  return new URL(request.url ?? "/", "http://postdata.local").pathname;
+  return requestUrl(request).pathname;
 }
 
 async function handleProtected(
@@ -45,6 +59,29 @@ async function handleProtected(
     sendJson(response, 400, {
       error: "INVALID_REQUEST",
       message: error instanceof Error ? error.message : "Invalid request body.",
+    });
+  }
+}
+
+async function handleProtectedGet(
+  request: IncomingMessage,
+  response: ServerResponse,
+  handler: ProtectedGetHandler,
+): Promise<void> {
+  const auth = await authenticateRequest(request);
+  if (!auth.authenticated) {
+    sendJson(response, auth.status, { error: auth.error, message: auth.message });
+    return;
+  }
+
+  try {
+    const url = requestUrl(request);
+    const result = await handler(url.searchParams, auth.user);
+    sendJson(response, result.status, result.body);
+  } catch (error: unknown) {
+    sendJson(response, 400, {
+      error: "INVALID_REQUEST",
+      message: error instanceof Error ? error.message : "Invalid request.",
     });
   }
 }
@@ -72,6 +109,31 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.method === "POST" && path === "/api/v1/reports/preview") {
+    void handleProtected(request, response, handlePreviewReport);
+    return;
+  }
+
+  if (request.method === "GET" && path === "/api/v1/discovery/catalog") {
+    void handleProtectedGet(request, response, handleGetDiscoveryCatalog);
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/discovery/catalog") {
+    void handleProtected(request, response, handlePostDiscoveryCatalog);
+    return;
+  }
+
+  if (request.method === "GET" && path === "/api/v1/semantic/catalog") {
+    void handleProtectedGet(request, response, handleGetSemanticCatalog);
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/semantic/catalog") {
+    void handleProtected(request, response, handlePostSemanticCatalog);
+    return;
+  }
+
   if (request.method === "GET" && path === "/") {
     sendJson(response, 200, {
       service: "postdata-api",
@@ -81,6 +143,11 @@ const server = createServer((request, response) => {
         "POST /api/v1/connections/test",
         "POST /api/v1/connections",
         "POST /api/v1/reports/query",
+        "POST /api/v1/reports/preview",
+        "GET /api/v1/discovery/catalog",
+        "POST /api/v1/discovery/catalog",
+        "GET /api/v1/semantic/catalog",
+        "POST /api/v1/semantic/catalog",
       ],
       auth: "Google OIDC ID token required for protected endpoints",
     });

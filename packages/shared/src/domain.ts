@@ -15,3 +15,8 @@ export type QueryPreviewResponse = {
   rows: unknown[][];
   truncated: boolean;
 };
+
+export * from "./discovery.js";
+export * from "./semantic.js";
+export * from "./reporting.js";
+

@@ -3,14 +3,35 @@ import { validatePostgresConnection } from "./connection.js";
 import { testPostgresConnection } from "./postgres.js";
 import { createConnection, resolveStoredConnection } from "./connection-service.js";
 import { FirestoreConnectionMetadataStore } from "./connection-store.js";
-import { GoogleSecretManagerStore } from "./secret-store.js";
+import { GoogleSecretManagerStore, EnvironmentSecretStore } from "./secret-store.js";
 import { executeReadOnlyReport } from "./report.js";
 import { authenticateApiRequest, type AuthenticatedUser } from "./auth.js";
+import { discoverCatalog } from "./discovery/discovery-service.js";
+import { discoverSemanticCatalog } from "./semantic/semantic-service.js";
+import { executeReportPreview } from "./reporting/report-execution-service.js";
+import type { ReportDefinition } from "../../../packages/shared/src/reporting.js";
+import type { ConnectionMetadataStore } from "./connection-store.js";
+import type { SecretStore } from "./secret-store.js";
 
 const MAX_BODY_BYTES = 1_000_000;
 
-const metadataStore = new FirestoreConnectionMetadataStore();
-const secretStore = new GoogleSecretManagerStore();
+let defaultMetadataStore: ConnectionMetadataStore | undefined;
+let defaultSecretStore: SecretStore | undefined;
+
+export function getMetadataStore(): ConnectionMetadataStore {
+  if (!defaultMetadataStore) {
+    defaultMetadataStore = new FirestoreConnectionMetadataStore();
+  }
+  return defaultMetadataStore;
+}
+
+export function getSecretStore(): SecretStore {
+  if (!defaultSecretStore) {
+    const project = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
+    defaultSecretStore = project ? new GoogleSecretManagerStore(project) : new EnvironmentSecretStore();
+  }
+  return defaultSecretStore;
+}
 
 export async function authenticateRequest(request: IncomingMessage) {
   return authenticateApiRequest(request);
@@ -41,8 +62,13 @@ export async function handleTestConnection(body: unknown) {
   return { status: 200, body: result };
 }
 
-export async function handleCreateConnection(body: unknown, user: AuthenticatedUser) {
-  const result = await createConnection(body, user.subject, metadataStore, secretStore);
+export async function handleCreateConnection(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  const result = await createConnection(body, user.subject, mStore, sStore);
   if (!result.ok) {
     return {
       status: result.status,
@@ -54,7 +80,12 @@ export async function handleCreateConnection(body: unknown, user: AuthenticatedU
   return { status: 201, body: safeConnection };
 }
 
-export async function handleQueryReport(body: unknown, user: AuthenticatedUser) {
+export async function handleQueryReport(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
   if (!body || typeof body !== "object") {
     return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
   }
@@ -71,8 +102,8 @@ export async function handleQueryReport(body: unknown, user: AuthenticatedUser) 
     const connection = await resolveStoredConnection(
       value.connectionId,
       user.subject,
-      metadataStore,
-      secretStore,
+      mStore,
+      sStore,
     );
 
     if (!connection) {
@@ -82,8 +113,8 @@ export async function handleQueryReport(body: unknown, user: AuthenticatedUser) 
     const result = await executeReadOnlyReport({
       connection,
       sql: value.sql,
-      maxRows: typeof value.maxRows === "number" ? value.maxRows : undefined,
-      timeoutMs: typeof value.timeoutMs === "number" ? value.timeoutMs : undefined,
+      ...(typeof value.maxRows === "number" ? { maxRows: value.maxRows } : {}),
+      ...(typeof value.timeoutMs === "number" ? { timeoutMs: value.timeoutMs } : {}),
     });
 
     if (!result.ok) {
@@ -98,3 +129,191 @@ export async function handleQueryReport(body: unknown, user: AuthenticatedUser) 
     return { status: 503, body: { error: "QUERY_FAILED", message: "The report query could not be executed." } };
   }
 }
+
+export async function handleGetDiscoveryCatalog(
+  query: URLSearchParams,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  const connectionId = query.get("connectionId") ?? "";
+  if (!connectionId.trim()) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId query parameter is required." } };
+  }
+
+  const schemaParam = query.get("schema");
+  const schemaPattern = query.get("schemaPattern") ?? undefined;
+  const includedSchemas = schemaParam ? schemaParam.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+
+  const result = await discoverCatalog(
+    connectionId,
+    user.subject,
+    mStore,
+    sStore,
+    {
+      ...(includedSchemas ? { includedSchemas } : {}),
+      ...(schemaPattern ? { schemaPattern } : {}),
+    },
+  );
+
+  if (!result.ok) {
+    return { status: result.status, body: { error: result.error, message: result.message } };
+  }
+
+  return { status: 200, body: result.catalog };
+}
+
+export async function handlePostDiscoveryCatalog(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  if (!body || typeof body !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
+  }
+
+  const value = body as Record<string, unknown>;
+  const connectionId = typeof value.connectionId === "string" ? value.connectionId.trim() : "";
+  if (!connectionId) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId is required." } };
+  }
+
+  const schemaPattern = typeof value.schemaPattern === "string" ? value.schemaPattern : undefined;
+  let includedSchemas: string[] | undefined;
+  if (Array.isArray(value.includedSchemas)) {
+    includedSchemas = value.includedSchemas.filter((s): s is string => typeof s === "string");
+  } else if (typeof value.schema === "string" && value.schema.trim()) {
+    includedSchemas = [value.schema.trim()];
+  }
+
+  const result = await discoverCatalog(
+    connectionId,
+    user.subject,
+    mStore,
+    sStore,
+    {
+      ...(includedSchemas ? { includedSchemas } : {}),
+      ...(schemaPattern ? { schemaPattern } : {}),
+    },
+  );
+
+  if (!result.ok) {
+    return { status: result.status, body: { error: result.error, message: result.message } };
+  }
+
+  return { status: 200, body: result.catalog };
+}
+
+export async function handleGetSemanticCatalog(
+  query: URLSearchParams,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  const connectionId = query.get("connectionId") ?? "";
+  if (!connectionId.trim()) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId query parameter is required." } };
+  }
+
+  const schemaParam = query.get("schema");
+  const schemaPattern = query.get("schemaPattern") ?? undefined;
+  const includedSchemas = schemaParam ? schemaParam.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+
+  const result = await discoverSemanticCatalog(
+    connectionId,
+    user.subject,
+    mStore,
+    sStore,
+    {
+      ...(includedSchemas ? { includedSchemas } : {}),
+      ...(schemaPattern ? { schemaPattern } : {}),
+    },
+  );
+
+  if (!result.ok) {
+    return { status: result.status, body: { error: result.error, message: result.message } };
+  }
+
+  return { status: 200, body: result.catalog };
+}
+
+export async function handlePostSemanticCatalog(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  if (!body || typeof body !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
+  }
+
+  const value = body as Record<string, unknown>;
+  const connectionId = typeof value.connectionId === "string" ? value.connectionId.trim() : "";
+  if (!connectionId) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId is required." } };
+  }
+
+  const schemaPattern = typeof value.schemaPattern === "string" ? value.schemaPattern : undefined;
+  let includedSchemas: string[] | undefined;
+  if (Array.isArray(value.includedSchemas)) {
+    includedSchemas = value.includedSchemas.filter((s): s is string => typeof s === "string");
+  } else if (typeof value.schema === "string" && value.schema.trim()) {
+    includedSchemas = [value.schema.trim()];
+  }
+
+  const result = await discoverSemanticCatalog(
+    connectionId,
+    user.subject,
+    mStore,
+    sStore,
+    {
+      ...(includedSchemas ? { includedSchemas } : {}),
+      ...(schemaPattern ? { schemaPattern } : {}),
+    },
+  );
+
+  if (!result.ok) {
+    return { status: result.status, body: { error: result.error, message: result.message } };
+  }
+
+  return { status: 200, body: result.catalog };
+}
+
+export async function handlePreviewReport(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  if (!body || typeof body !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
+  }
+
+  const value = body as Record<string, unknown>;
+  const connectionId = typeof value.connectionId === "string" ? value.connectionId.trim() : "";
+  if (!connectionId) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId is required." } };
+  }
+
+  const reportDefinition = value.reportDefinition as ReportDefinition;
+  if (!reportDefinition || typeof reportDefinition !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "reportDefinition is required." } };
+  }
+
+  const result = await executeReportPreview(connectionId, user.subject, reportDefinition, mStore, sStore);
+  if (!result.ok) {
+    return {
+      status: result.status,
+      body: {
+        error: result.error,
+        message: result.message,
+        ...(result.details ? { details: result.details } : {}),
+      },
+    };
+  }
+
+  return { status: 200, body: result.result };
+}
+
+

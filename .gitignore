@@ -1,3 +1,6 @@
 # MCP / database credentials
 mcp/.env
 *.env
+
+node_modules/
+dist/

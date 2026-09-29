@@ -1,0 +1,510 @@
+# Read-Only PostgreSQL Schema Inspection Findings
+
+Date of Inspection: 2026-09-29
+Database: PostgreSQL 14.24 (Ubuntu 14.24-0ubuntu0.22.04.1)
+Schema: public
+Server MCP: @mcp:postdata-kylas-postgres
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Table Schema: pipeline
+2. Table Schema: pipeline_stage
+3. Table Schema: leads_deals_conversions
+4. Table Schema: companies
+5. Table Schema: contacts
+6. Table Schema: deals
+7. Table Schema: leads
+8. Relationship Path: Lead -> Pipeline -> Pipeline Stage
+9. Timestamp Column for Daily Lead-Created Report
+
+================================================================================
+1. TABLE: pipeline
+================================================================================
+Primary Key: id (pipeline_pkey)
+Foreign Keys: None
+Timestamp / Date Columns: None
+
+COLUMNS:
+- id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+- name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+- entity_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None (Values: 'LEAD', 'DEAL')
+
+================================================================================
+2. TABLE: pipeline_stage
+================================================================================
+Primary Key: id (pipeline_stage_pkey)
+Foreign Keys:
+- pipeline_id -> pipeline(id) [Constraint: pipeline_stage_pipeline_id_fkey]
+Timestamp / Date Columns: None
+
+COLUMNS:
+- id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+- name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+- pipeline_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: pipeline(id)
+
+================================================================================
+3. TABLE: leads_deals_conversions
+================================================================================
+Primary Key: id (leads_deals_conversions_pkey)
+Foreign Keys:
+- lead_id -> leads(id) [Constraint: leads_deals_conversions_lead_id_fkey]
+- deal_id -> deals(id) [Constraint: leads_deals_conversions_deal_id_fkey]
+Timestamp / Date Columns:
+- converted_at (timestamp(6) without time zone)
+
+COLUMNS:
+- id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+- lead_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: leads(id)
+- deal_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: deals(id)
+- converted_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+
+================================================================================
+4. TABLE: companies
+================================================================================
+Primary Key: id (companies_pkey)
+Foreign Keys:
+- created_by_id -> users(id) [Constraint: companies_created_by_id_fkey]
+- updated_by_id -> users(id) [Constraint: companies_updated_by_id_fkey]
+- imported_by_id -> users(id) [Constraint: companies_imported_by_id_fkey]
+- owner_id -> users(id) [Constraint: companies_owner_id_fkey]
+Timestamp / Date Columns:
+- created_at (timestamp(6) without time zone)
+- updated_at (timestamp(6) without time zone)
+
+COLUMNS (48 total):
+1. id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+2. name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+3. address: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+4. city: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+5. state: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+6. facebook: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+7. twitter: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+8. linked_in: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+9. annual_revenue_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+10. annual_revenue_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+11. zipcode: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+12. annual_revenue: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+13. phone_numbers: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+14. do_not_disturb: boolean | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+15. emails: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+16. number_of_employees_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+17. number_of_employees_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+18. currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+19. currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+20. industry_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+21. industry_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+22. country_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+23. country_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+24. business_type_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+25. business_type_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+26. timezone_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+27. timezone_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+28. website: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+29. created_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+30. created_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+31. updated_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+32. updated_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+33. company_description: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+34. objective_requirement_spends_returns: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+35. spends_returns: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+36. company_q_a: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+37. description: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+38. created_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+39. created_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+40. created_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+41. updated_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+42. updated_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+43. updated_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+44. imported_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+45. owner_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+46. address_coordinate: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+47. unique_text_1: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+48. unique_text_2: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+
+================================================================================
+5. TABLE: contacts
+================================================================================
+Primary Key: id (contacts_pkey)
+Foreign Keys:
+- company_id -> companies(id) [Constraint: contacts_company_id_fkey]
+- owner_id -> users(id) [Constraint: contacts_owner_id_fkey]
+- created_by_id -> users(id) [Constraint: contacts_created_by_id_fkey]
+- updated_by_id -> users(id) [Constraint: contacts_updated_by_id_fkey]
+- imported_by_id -> users(id) [Constraint: contacts_imported_by_id_fkey]
+Timestamp / Date Columns:
+- created_at (timestamp(6) without time zone)
+- updated_at (timestamp(6) without time zone)
+
+COLUMNS (50 total):
+1. id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+2. salutation_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+3. salutation_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+4. first_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+5. last_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+6. phone_numbers: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+7. emails: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+8. do_not_disturb: boolean | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+9. timezone_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+10. timezone_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+11. address: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+12. city: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+13. state: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+14. zipcode: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+15. country_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+16. country_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+17. facebook: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+18. twitter: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+19. linkedin: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+20. company_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: companies(id)
+21. department: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+22. designation: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+23. decision_maker: boolean | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+24. owner_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+25. created_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+26. updated_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+27. created_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+28. updated_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+29. industries_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+30. industries_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+31. created_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+32. created_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+33. created_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+34. updated_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+35. updated_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+36. updated_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+37. imported_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+38. campaign_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+39. campaign_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+40. source_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+41. source_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+42. sub_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+43. utm_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+44. utm_campaign: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+45. utm_medium: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+46. utm_content: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+47. utm_term: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+48. score: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+49. address_coordinates: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+50. campaign_activities: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+
+================================================================================
+6. TABLE: deals
+================================================================================
+Primary Key: id (deals_pkey)
+Foreign Keys:
+- owner_id -> users(id) [Constraint: deals_owner_id_fkey]
+- company_id -> companies(id) [Constraint: deals_company_id_fkey]
+- pipeline_id -> pipeline(id) [Constraint: deals_pipeline_id_fkey]
+- pipeline_stage_id -> pipeline_stage(id) [Constraint: deals_pipeline_stage_id_fkey]
+- created_by_id -> users(id) [Constraint: deals_created_by_id_fkey]
+- updated_by_id -> users(id) [Constraint: deals_updated_by_id_fkey]
+- imported_by_id -> users(id) [Constraint: deals_imported_by_id_fkey]
+Timestamp / Date Columns:
+- estimated_closure_date (date)
+- created_at (timestamp(6) without time zone)
+- updated_at (timestamp(6) without time zone)
+- actual_closure_date (timestamp(6) without time zone)
+- lead_created_at (date)
+- first_invoice_raised_by_bd_team_on (date)
+- first_invoice_raised_date (date)
+- due_date (date)
+- status_changed_at (timestamp(6) without time zone)
+
+COLUMNS (72 total):
+1. id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+2. name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+3. forecasting_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+4. owner_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+5. estimated_value_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+6. estimated_value_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+7. estimated_value: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+8. actual_value_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+9. actual_value_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+10. actual_value: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+11. estimated_closure_date: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+12. company_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: companies(id)
+13. pipeline_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: pipeline(id)
+14. pipeline_stage_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: pipeline_stage(id)
+15. created_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+16. created_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+17. updated_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+18. updated_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+19. actual_closure_date: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+20. pipeline_stage_reason: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+21. campaign_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+22. campaign_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+23. source_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+24. source_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+25. description: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+26. created_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+27. created_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+28. created_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+29. updated_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+30. updated_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+31. updated_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+32. lead_created_at: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+33. industry_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+34. industry_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+35. sub_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+36. utm_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+37. utm_campaign: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+38. utm_medium: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+39. utm_content: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+40. utm_term: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+41. deal_category_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+42. deal_category_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+43. imported_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+44. unit_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+45. unit_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+46. first_invoice_raised_by_bd_team_on: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+47. city: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+48. first_invoice_raised_date: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+49. client_status_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+50. client_status_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+51. first_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+52. last_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+53. dial_code: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+54. designation: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+55. emails: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+56. phone_number: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+57. deal_score: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+58. score: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+59. ag_social_media_handle: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+60. ag_reference_url: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+61. ag_expected_delivery_date: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+62. ag_project_brief: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+63. deal_aging_days: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+64. part_payments: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+65. amount_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+66. amount_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+67. amount: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+68. due_date: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+69. status_changed_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+70. status_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+71. status_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+72. payment_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+
+================================================================================
+7. TABLE: leads
+================================================================================
+Primary Key: id (leads_pkey)
+Foreign Keys:
+- pipeline_id -> pipeline(id) [Constraint: leads_pipeline_id_fkey]
+- pipeline_stage_id -> pipeline_stage(id) [Constraint: leads_pipeline_stage_id_fkey]
+- converted_by_id -> users(id) [Constraint: leads_converted_by_id_fkey]
+- imported_by_id -> users(id) [Constraint: leads_imported_by_id_fkey]
+- owner_id -> users(id) [Constraint: leads_owner_id_fkey]
+- created_by_id -> users(id) [Constraint: leads_created_by_id_fkey]
+- updated_by_id -> users(id) [Constraint: leads_updated_by_id_fkey]
+Timestamp / Date Columns:
+- expected_closure_on (timestamp(6) without time zone)
+- actual_closure_date (timestamp(6) without time zone)
+- converted_at (timestamp(6) without time zone)
+- created_at (timestamp(6) without time zone) [Primary lead creation timestamp]
+- updated_at (timestamp(6) without time zone)
+- created_at_timestamp (timestamp(6) without time zone) [Currently unused/NULL]
+- first_invoice_raised_by_bd_team_on (date)
+- task_due_on (timestamp(6) without time zone)
+- meeting_scheduled_on (timestamp(6) without time zone)
+- latest_activity_on (timestamp(6) without time zone)
+
+COLUMNS (126 total):
+1. id: bigint | NOT NULL | Default: NULL | Primary Key: YES | FK: None
+2. first_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+3. last_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+4. phone_numbers: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+5. salutation_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+6. salutation_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+7. emails: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+8. timezone_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+9. timezone_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+10. city: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+11. state: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+12. country_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+13. country_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+14. zipcode: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+15. address: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+16. company_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+17. source_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+18. source_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+19. estimated_value_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+20. estimated_value_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+21. pipeline_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: pipeline(id)
+22. pipeline_stage_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: pipeline_stage(id)
+23. pipeline_stage_reason: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+24. owner_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+25. department: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+26. designation: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+27. facebook: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+28. twitter: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+29. linkedin: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+30. website: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+31. expected_closure_on: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+32. converted: boolean | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+33. converted_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+34. do_not_disturb: boolean | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+35. estimated_value: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+36. actual_closure_date: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+37. campaign_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+38. campaign_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+39. converted_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+40. created_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+41. updated_at: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+42. created_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+43. updated_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+44. requirement: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+45. created_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+46. created_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+47. created_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+48. updated_via_id: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+49. updated_via_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+50. updated_via_type: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+51. imported_by_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: users(id)
+52. sub_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+53. utm_source: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+54. utm_campaign: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+55. utm_medium: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+56. utm_content: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+57. utm_term: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+58. lead_category_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+59. lead_category_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+60. industry_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+61. industry_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+62. unit_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+63. unit_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+64. address_coordinates: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+65. unique_text_field: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+66. number_of_employees_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+67. number_of_employees_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+68. created_at_timestamp: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+69. first_invoice_raised_by_bd_team_on: date | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+70. spends_returns: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+71. first_invoice_raised_date: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+72. client_status_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+73. client_status_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+74. lead_score: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+75. lead_brief: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+76. test_multiselect_2_value: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+77. test_multiselect_3_value: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+78. test_multiselect_1_value: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+79. score: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+80. campaign_activities: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+81. deal_aging_days: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+82. lead_aging_days: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+83. ag_brief: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+84. ag_reference_url: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+85. ag_expected_delivery_date: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+86. ag_brand_category_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+87. ag_brand_category_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+88. ag_social_media_handle: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+89. budget_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+90. budget_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+91. budget: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+92. task_due_on: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+93. meeting_scheduled_on: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+94. latest_activity_on: timestamp(6) without time zone | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+95. call_outcome_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+96. call_outcome_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+97. lost_reasons_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+98. lost_reasons_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+99. first_call_notes: text | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+100. lead_owner_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+101. lead_owner_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+102. lead_owner_email: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+103. company_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+104. contact_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+105. deal_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+106. unqualified_reasons_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+107. unqualified_reasons_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+108. annual_revenue_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+109. annual_revenue_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+110. annual_revenue: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+111. part_payments: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+112. amount_currency_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+113. amount_currency_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+114. amount: numeric | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+115. status_id: bigint | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+116. status_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+117. payment_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+118. pipeline_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+119. pipeline_stage_name: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+120. test_field_1: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+121. test_field_2: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+122. test_field_3: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+123. test_field_4: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+124. test_field_5: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+125. test_field_6: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+126. test_field_7: character varying | Nullable: YES | Default: NULL | Primary Key: NO | FK: None
+
+================================================================================
+8. RELATIONSHIP PATH: Lead -> Pipeline -> Pipeline Stage
+================================================================================
+
+The database schema supports two distinct relationship paths:
+
+Path A: Direct Lead Pipeline (Primary Path)
+The pipeline table defines pipelines with entity_type = 'LEAD' (e.g., 'Lead Pipeline', 'S&S Sales ABM Outreach Pipeline').
+The leads table contains direct foreign keys to both pipeline and pipeline_stage:
+- leads.pipeline_id references pipeline.id
+- leads.pipeline_stage_id references pipeline_stage.id
+- pipeline_stage.pipeline_id references pipeline.id
+
+SQL Query:
+SELECT 
+    l.id AS lead_id,
+    l.first_name,
+    l.last_name,
+    p.id AS pipeline_id,
+    p.name AS pipeline_name,
+    ps.id AS stage_id,
+    ps.name AS stage_name
+FROM public.leads l
+LEFT JOIN public.pipeline p 
+    ON l.pipeline_id = p.id
+LEFT JOIN public.pipeline_stage ps 
+    ON l.pipeline_stage_id = ps.id;
+
+Path B: Post-Conversion Deal Pipeline
+When a lead is converted into a deal, the relationship traverses leads_deals_conversions to the deals table (which tracks pipelines where entity_type = 'DEAL'):
+- leads.id -> leads_deals_conversions.lead_id
+- leads_deals_conversions.deal_id -> deals.id
+- deals.pipeline_id -> pipeline.id
+- deals.pipeline_stage_id -> pipeline_stage.id
+
+SQL Query:
+SELECT 
+    l.id AS lead_id,
+    d.id AS deal_id,
+    p.id AS deal_pipeline_id,
+    p.name AS deal_pipeline_name,
+    ps.id AS deal_stage_id,
+    ps.name AS deal_stage_name
+FROM public.leads l
+JOIN public.leads_deals_conversions ldc 
+    ON l.id = ldc.lead_id
+JOIN public.deals d 
+    ON ldc.deal_id = d.id
+LEFT JOIN public.pipeline p 
+    ON d.pipeline_id = p.id
+LEFT JOIN public.pipeline_stage ps 
+    ON d.pipeline_stage_id = ps.id;
+
+================================================================================
+9. TIMESTAMP COLUMN FOR DAILY LEAD-CREATED REPORT
+================================================================================
+
+Recommended Column: leads.created_at (timestamp(6) without time zone)
+
+Reasoning:
+1. leads.created_at stores the actual ISO-8601 UTC creation timestamp populated when each lead is recorded in the CRM.
+2. An alternative column leads.created_at_timestamp exists in the schema but is currently unpopulated (NULL across all records).
+3. Sample data verified:
+   - Total rows: 52
+   - Populated created_at rows: 39
+   - Populated created_at_timestamp rows: 0
+
+Daily Report Filter Pattern:
+WHERE l.created_at >= :start_date AND l.created_at < :end_date
+-- Or for daily aggregation in UTC:
+WHERE (l.created_at AT TIME ZONE 'UTC')::date = CURRENT_DATE;
