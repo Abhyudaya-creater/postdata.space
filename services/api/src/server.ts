@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { health } from "./health.js";
-import { handleTestConnection, readJsonBody } from "./routes.js";
+import { authorizeApiRequest, handleTestConnection, readJsonBody } from "./routes.js";
 
 const port = Number(process.env.PORT ?? "8080");
 
@@ -23,6 +23,12 @@ const server = createServer((request, response) => {
   }
 
   if (request.method === "POST" && path === "/api/v1/connections/test") {
+    const authorization = authorizeApiRequest(request);
+    if (!authorization.authorized) {
+      sendJson(response, authorization.status, authorization.body);
+      return;
+    }
+
     void readJsonBody(request)
       .then(handleTestConnection)
       .then((result) => sendJson(response, result.status, result.body))
@@ -38,6 +44,7 @@ const server = createServer((request, response) => {
       service: "postdata-api",
       status: "ok",
       endpoints: ["/health", "POST /api/v1/connections/test"],
+      auth: "Bearer token required for connection test",
     });
     return;
   }
