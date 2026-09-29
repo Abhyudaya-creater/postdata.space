@@ -15,7 +15,6 @@ port: ${POSTGRES_PORT:5432}
 database: ${POSTGRES_DATABASE}
 user: ${POSTGRES_USER}
 password: ${POSTGRES_PASSWORD}
-readOnly: true
 connectTimeout: 10
 ---
 
