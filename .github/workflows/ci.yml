@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
       - name: Validate repository contract
         shell: bash
         run: |
@@ -20,4 +32,5 @@ jobs:
           test -f docs/POSTDATA_CONTEXT.md
           test -d .agents/skills
           test -f .gitignore
-          echo "Postdata repository foundation is valid."
+          test -f docs/PRODUCTION_SETUP.md
+          echo "Postdata repository validation passed."
