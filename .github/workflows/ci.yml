@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate repository contract
+        shell: bash
+        run: |
+          test -f AGENTS.md
+          test -f docs/POSTDATA_CONTEXT.md
+          test -d .agents/skills
+          test -f .gitignore
+          echo "Postdata repository foundation is valid."
