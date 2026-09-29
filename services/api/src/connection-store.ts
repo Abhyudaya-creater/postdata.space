@@ -22,6 +22,7 @@ export interface ConnectionMetadataStore {
   create(
     input: Omit<CreateConnectionInput, "password">,
     secretRef: string,
+    id?: string,
   ): Promise<StoredConnectionMetadata>;
 
   get(id: string): Promise<StoredConnectionMetadata | null>;
@@ -33,10 +34,11 @@ export class InMemoryConnectionMetadataStore implements ConnectionMetadataStore 
   async create(
     input: Omit<CreateConnectionInput, "password">,
     secretRef: string,
+    id = crypto.randomUUID(),
   ): Promise<StoredConnectionMetadata> {
     const now = new Date().toISOString();
     const record: StoredConnectionMetadata = {
-      id: crypto.randomUUID(),
+      id,
       ...input,
       secretRef,
       createdAt: now,
