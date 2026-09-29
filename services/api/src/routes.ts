@@ -49,13 +49,9 @@ export async function handleCreateConnection(body: unknown, user: AuthenticatedU
       body: { error: result.error, ...(result.details ? { details: result.details } : {}) },
     };
   }
-  return {
-    status: 201,
-    body: {
-      ...result.connection,
-      ownerSubject: undefined,
-    },
-  };
+
+  const { ownerSubject: _ownerSubject, ...safeConnection } = result.connection;
+  return { status: 201, body: safeConnection };
 }
 
 export async function handleQueryReport(body: unknown, user: AuthenticatedUser) {
