@@ -1,22 +1,81 @@
+import { Client } from "pg";
 import type { PostgresConnectionInput } from "./connection.js";
+
+const DEFAULT_CONNECTION_TIMEOUT_MS = 5_000;
 
 export type TestConnectionResult =
   | { ok: true; message: string }
-  | { ok: false; code: "CONNECTION_FAILED"; message: string };
+  | {
+      ok: false;
+      code:
+        | "CONNECTION_TIMEOUT"
+        | "AUTHENTICATION_FAILED"
+        | "CONNECTION_REFUSED"
+        | "DNS_ERROR"
+        | "TLS_ERROR"
+        | "CONNECTION_FAILED";
+      message: string;
+    };
+
+function classifyPostgresError(error: unknown): Extract<TestConnectionResult, { ok: false }> {
+  const value = error as { code?: string; message?: string; name?: string };
+  const code = value?.code;
+  const message = value?.message ?? "PostgreSQL connection failed.";
+
+  if (code === "ETIMEDOUT") {
+    return { ok: false, code: "CONNECTION_TIMEOUT", message: "PostgreSQL connection timed out." };
+  }
+
+  if (code === "ECONNREFUSED") {
+    return { ok: false, code: "CONNECTION_REFUSED", message: "PostgreSQL server refused the connection." };
+  }
+
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") {
+    return { ok: false, code: "DNS_ERROR", message: "PostgreSQL host could not be resolved." };
+  }
+
+  if (code === "28P01" || code === "28000") {
+    return { ok: false, code: "AUTHENTICATION_FAILED", message: "PostgreSQL authentication failed." };
+  }
+
+  if (
+    code?.startsWith("SELF_SIGNED_") ||
+    code?.startsWith("CERT_") ||
+    value?.name === "Error" && /certificate|tls|ssl/i.test(message)
+  ) {
+    return { ok: false, code: "TLS_ERROR", message: "PostgreSQL TLS/SSL negotiation failed." };
+  }
+
+  return { ok: false, code: "CONNECTION_FAILED", message: "PostgreSQL connection failed." };
+}
 
 export async function testPostgresConnection(
-  _input: PostgresConnectionInput,
+  input: PostgresConnectionInput,
+  timeoutMs = DEFAULT_CONNECTION_TIMEOUT_MS,
 ): Promise<TestConnectionResult> {
-  /*
-   * Deliberately not connecting to a database yet.
-   *
-   * The next implementation step will add the PostgreSQL driver and a
-   * bounded connection timeout. Keeping this seam explicit prevents the
-   * HTTP layer from inventing a fake successful connection.
-   */
-  return {
-    ok: false,
-    code: "CONNECTION_FAILED",
-    message: "PostgreSQL connector is not configured yet.",
-  };
+  const client = new Client({
+    host: input.host,
+    port: input.port,
+    database: input.database,
+    user: input.username,
+    password: input.password,
+    ssl: input.ssl,
+    connectionTimeoutMillis: timeoutMs,
+  });
+
+  try {
+    await client.connect();
+    await client.query("SELECT 1");
+    return { ok: true, message: "PostgreSQL connection successful." };
+  } catch (error) {
+    return classifyPostgresError(error);
+  } finally {
+    try {
+      await client.end();
+    } catch {
+      // Preserve the original connection result if cleanup fails.
+    }
+  }
 }
+
+export { classifyPostgresError };
