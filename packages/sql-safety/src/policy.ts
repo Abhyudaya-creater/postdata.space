@@ -33,12 +33,6 @@ function stripSqlStringsAndQuotedIdentifiers(sql: string): string {
           state = "normal";
           output += " ";
         }
-      } else if (char === "\\") {
-        output += " ";
-        if (i + 1 < sql.length) {
-          output += " ";
-          i += 1;
-        }
       } else {
         output += " ";
       }
@@ -62,18 +56,13 @@ function stripSqlStringsAndQuotedIdentifiers(sql: string): string {
 }
 
 function stripSqlComments(sql: string): string {
-  return sql
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/--[^\r\n]*/g, " ");
+  return sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\r\n]*/g, " ");
 }
 
 export function validateReadOnlySql(sql: string): SqlValidation {
   const normalizedSql = sql.trim();
 
-  if (!normalizedSql) {
-    return { allowed: false, reason: "SQL query is empty." };
-  }
-
+  if (!normalizedSql) return { allowed: false, reason: "SQL query is empty." };
   if (normalizedSql.includes(";")) {
     return { allowed: false, reason: "Multiple SQL statements are not allowed." };
   }
