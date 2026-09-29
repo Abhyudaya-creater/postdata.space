@@ -2,6 +2,9 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { validatePostgresConnection } from "./connection.js";
 import { testPostgresConnection } from "./postgres.js";
+import { createConnection } from "./connection-service.js";
+import { InMemoryConnectionMetadataStore } from "./connection-store.js";
+import { EnvironmentSecretStore } from "./secret-store.js";
 
 const MAX_BODY_BYTES = 1_000_000;
 
@@ -88,4 +91,24 @@ export async function handleTestConnection(body: unknown) {
   }
 
   return { status: 200, body: result };
+}
+
+
+const metadataStore = new InMemoryConnectionMetadataStore();
+const secretStore = new EnvironmentSecretStore();
+
+export async function handleCreateConnection(body: unknown) {
+  const result = await createConnection(body, metadataStore, secretStore);
+
+  if (!result.ok) {
+    return {
+      status: result.status,
+      body: {
+        error: result.error,
+        ...(result.details ? { details: result.details } : {}),
+      },
+    };
+  }
+
+  return { status: 201, body: result.connection };
 }
