@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: Arial, sans-serif; padding: 16px; }
+      h2 { margin-top: 0; }
+      .muted { color: #666; font-size: 13px; line-height: 1.4; }
+      button { width: 100%; padding: 10px; margin-top: 12px; cursor: pointer; }
+      code { word-break: break-all; }
+    </style>
+  </head>
+  <body>
+    <h2>Postdata</h2>
+    <p>PostgreSQL → Google Sheets reporting.</p>
+    <p class="muted">
+      The v1 shell is connected to the Postdata API. Database connections,
+      SQL preview, imports, and schedules will be added behind this boundary.
+    </p>
+
+    <button onclick="checkApi()">Check API</button>
+    <p id="status" class="muted"></p>
+
+    <script>
+      function checkApi() {
+        document.getElementById("status").textContent = "Checking API…";
+        google.script.run
+          .withSuccessHandler(function (message) {
+            document.getElementById("status").textContent = message;
+          })
+          .withFailureHandler(function (error) {
+            document.getElementById("status").textContent =
+              "Error: " + error.message;
+          })
+          .checkPostdataApiFromSidebar();
+      }
+    </script>
+  </body>
+</html>
