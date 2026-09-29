@@ -22,3 +22,54 @@ export class EnvironmentSecretStore implements SecretStore {
 export function buildSecretReference(connectionId: string): string {
   return `POSTDATA_DB_PASSWORD_${connectionId}`;
 }
+
+import { SecretManagerServiceClient } from "@google-cloud/secret-manager";
+
+export class GoogleSecretManagerStore implements SecretStore {
+  private readonly client = new SecretManagerServiceClient();
+  private readonly projectId: string;
+
+  constructor(projectId = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? "") {
+    if (!projectId) {
+      throw new Error("GOOGLE_CLOUD_PROJECT is required for Secret Manager.");
+    }
+    this.projectId = projectId;
+  }
+
+  async put(secretRef: string, secret: string): Promise<void> {
+    const parent = `projects/${this.projectId}`;
+    const secretName = `${parent}/secrets/${secretRef}`;
+
+    try {
+      await this.client.getSecret({ name: secretName });
+    } catch (error: unknown) {
+      const code = (error as { code?: number }).code;
+      if (code !== 5) throw error;
+
+      await this.client.createSecret({
+        parent,
+        secretId: secretRef,
+        secret: {
+          replication: { automatic: {} },
+          labels: { managed_by: "postdata" },
+        },
+      });
+    }
+
+    await this.client.addSecretVersion({
+      parent: secretName,
+      payload: { data: Buffer.from(secret, "utf8") },
+    });
+  }
+
+  async get(secretRef: string): Promise<string> {
+    const [version] = await this.client.accessSecretVersion({
+      name: `projects/${this.projectId}/secrets/${secretRef}/versions/latest`,
+    });
+
+    const data = version.payload?.data;
+    if (!data) throw new Error("Database secret is empty.");
+
+    return Buffer.isBuffer(data) ? data.toString("utf8") : Buffer.from(data).toString("utf8");
+  }
+}
