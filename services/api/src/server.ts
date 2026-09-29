@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { health } from "./health.js";
+import { handleTestConnection, readJsonBody } from "./routes.js";
 
 const port = Number(process.env.PORT ?? "8080");
 
@@ -21,11 +22,22 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.method === "POST" && path === "/api/v1/connections/test") {
+    void readJsonBody(request)
+      .then(handleTestConnection)
+      .then((result) => sendJson(response, result.status, result.body))
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Invalid request body.";
+        sendJson(response, 400, { error: "INVALID_REQUEST", message });
+      });
+    return;
+  }
+
   if (request.method === "GET" && path === "/") {
     sendJson(response, 200, {
       service: "postdata-api",
       status: "ok",
-      endpoints: ["/health"],
+      endpoints: ["/health", "POST /api/v1/connections/test"],
     });
     return;
   }
