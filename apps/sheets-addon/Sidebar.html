@@ -2,73 +2,1037 @@
 <html>
   <head>
     <base target="_top">
+    <meta charset="utf-8">
     <style>
-      body { font-family: Arial, sans-serif; padding: 16px; }
-      h2 { margin-top: 0; }
-      label { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; }
-      textarea, input { box-sizing: border-box; width: 100%; padding: 8px; font: inherit; }
-      textarea { min-height: 150px; resize: vertical; }
-      button { width: 100%; padding: 10px; margin-top: 10px; cursor: pointer; }
-      .muted { color: #666; font-size: 12px; line-height: 1.4; }
-      .status { margin-top: 12px; white-space: pre-wrap; }
+      :root {
+        --primary-color: #1a73e8;
+        --primary-hover: #1557b0;
+        --bg-color: #f8f9fa;
+        --card-bg: #ffffff;
+        --border-color: #dadce0;
+        --text-color: #202124;
+        --muted-color: #5f6368;
+        --success-color: #1e8e3e;
+        --warning-color: #f9ab00;
+        --error-color: #d93025;
+        --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        font-family: var(--font-family);
+        margin: 0;
+        padding: 12px;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      header {
+        margin-bottom: 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border-color);
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #174ea6;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .subtitle {
+        margin: 0;
+        font-size: 11px;
+        color: var(--muted-color);
+      }
+
+      /* Connection Banner */
+      .connection-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 10px;
+        margin-bottom: 12px;
+      }
+      .status-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .status-connected { background-color: #e6f4ea; color: var(--success-color); }
+      .status-disconnected { background-color: #fce8e6; color: var(--error-color); }
+      .status-loading { background-color: #fef7e0; color: #b06000; }
+
+      /* Form controls */
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-color);
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+      }
+      input, select, textarea {
+        width: 100%;
+        padding: 7px 9px;
+        font-family: inherit;
+        font-size: 12px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        background-color: #fff;
+        color: var(--text-color);
+      }
+      input:focus, select:focus, textarea:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #fff;
+        background-color: var(--primary-color);
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+      .btn:hover { background-color: var(--primary-hover); }
+      .btn:disabled { background-color: #bdc1c6; cursor: not-allowed; }
+      .btn-secondary {
+        background-color: #fff;
+        color: var(--text-color);
+        border: 1px solid var(--border-color);
+      }
+      .btn-secondary:hover { background-color: #f1f3f4; }
+      .btn-sm {
+        padding: 4px 8px;
+        font-size: 11px;
+        width: auto;
+      }
+      .btn-danger { background-color: var(--error-color); }
+      .btn-danger:hover { background-color: #b31412; }
+
+      /* Mode Switcher */
+      .nav-tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--border-color);
+      }
+      .tab-btn {
+        flex: 1;
+        padding: 6px 10px;
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-color);
+        cursor: pointer;
+        text-align: center;
+      }
+      .tab-btn.active {
+        color: var(--primary-color);
+        border-bottom-color: var(--primary-color);
+        font-weight: 600;
+      }
+
+      /* Panels */
+      .panel {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .panel-title {
+        font-size: 12px;
+        font-weight: 600;
+        margin: 0 0 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* Lists & Items */
+      .item-list {
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        margin-top: 6px;
+      }
+      .item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 8px;
+        border-bottom: 1px solid #f1f3f4;
+      }
+      .item-row:last-child { border-bottom: none; }
+      .item-row:hover { background-color: #f8f9fa; }
+      .item-info {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .item-title {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .item-subtitle {
+        font-size: 10px;
+        color: var(--muted-color);
+      }
+
+      /* Badges */
+      .badge {
+        font-size: 9px;
+        padding: 1px 5px;
+        border-radius: 3px;
+        font-weight: 600;
+        text-transform: uppercase;
+        margin-left: 4px;
+      }
+      .badge-custom { background-color: #e8f0fe; color: #1a73e8; }
+      .badge-type { background-color: #f1f3f4; color: #5f6368; }
+
+      /* Selected Fields List */
+      .selected-field-card {
+        background-color: #f8f9fa;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 6px 8px;
+        margin-bottom: 6px;
+      }
+      .selected-field-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .selected-field-controls {
+        display: flex;
+        gap: 4px;
+      }
+
+      /* Filter & Sort Rows */
+      .builder-row {
+        background-color: #f8f9fa;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 8px;
+        margin-bottom: 6px;
+      }
+      .row-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+
+      /* Table Preview */
+      .table-container {
+        overflow-x: auto;
+        max-height: 250px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        margin-top: 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background-color: #f1f3f4;
+        color: var(--text-color);
+        font-weight: 600;
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border-color);
+        white-space: nowrap;
+      }
+      td {
+        padding: 5px 8px;
+        border-bottom: 1px solid #f1f3f4;
+        white-space: nowrap;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .null-cell {
+        color: #9aa0a6;
+        font-style: italic;
+      }
+
+      /* Alert banners */
+      .alert {
+        padding: 8px 12px;
+        border-radius: 4px;
+        margin-bottom: 12px;
+        font-size: 12px;
+      }
+      .alert-error { background-color: #fce8e6; color: var(--error-color); border: 1px solid #f5c6cb; }
+      .alert-info { background-color: #e8f0fe; color: #174ea6; border: 1px solid #aecbfa; }
+      .alert-success { background-color: #e6f4ea; color: var(--success-color); border: 1px solid #ceead6; }
+
+      /* Details/Summary for Dev Diagnostics */
+      details {
+        margin-top: 12px;
+        font-size: 11px;
+        color: var(--muted-color);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        padding: 4px 0;
+      }
+      pre {
+        background-color: #202124;
+        color: #f1f3f4;
+        padding: 8px;
+        border-radius: 4px;
+        overflow-x: auto;
+        font-size: 10px;
+        max-height: 150px;
+      }
     </style>
   </head>
   <body>
-    <h2>Postdata</h2>
-    <p class="muted">PostgreSQL → Google Sheets reporting.</p>
+    <header>
+      <h2>
+        <span>Postdata</span>
+        <span id="connectionBadge" class="status-badge status-disconnected">Not Connected</span>
+      </h2>
+      <p class="subtitle">PostgreSQL → Google Sheets Reporting</p>
+    </header>
 
-    <button onclick="checkApi()">Check API</button>
+    <div id="alertBox" class="alert alert-info" style="display: none;"></div>
 
-    <label for="connectionId">Connection ID</label>
-    <input id="connectionId" placeholder="Saved connection ID">
+    <!-- Connection Section -->
+    <div class="connection-card">
+      <label for="connectionId">Connection Identifier</label>
+      <div style="display: flex; gap: 6px;">
+        <input id="connectionId" placeholder="e.g. conn-crm-prod" value="default-connection">
+        <button class="btn btn-secondary btn-sm" onclick="connectDatabase()">Connect</button>
+      </div>
+      <div id="connectionDetails" class="subtitle" style="margin-top: 6px;">
+        Connect to discover Kylas CRM entities and fields.
+      </div>
+    </div>
 
-    <label for="sql">Read-only SQL</label>
-    <textarea id="sql" placeholder="SELECT * FROM public.leads LIMIT 100"></textarea>
+    <!-- Main Navigation Tabs -->
+    <div class="nav-tabs" id="navTabs" style="display: none;">
+      <button class="tab-btn active" onclick="switchMode('preset')">Preset Reports</button>
+      <button class="tab-btn" onclick="switchMode('custom')">Custom Report</button>
+    </div>
 
-    <label for="sheetName">Destination sheet</label>
-    <input id="sheetName" value="Postdata Report">
+    <!-- PRESET REPORTS PANEL -->
+    <div id="presetPanel" class="panel" style="display: none;">
+      <div class="panel-title">Report Presets / Templates</div>
+      <p class="subtitle">Select a pre-configured CRM report pattern:</p>
+      <div id="templateList" class="item-list"></div>
+    </div>
 
-    <button onclick="runQuery()">Run query → Sheet</button>
-    <p id="status" class="status muted"></p>
+    <!-- CUSTOM REPORT BUILDER -->
+    <div id="builderSection" style="display: none;">
+      <!-- Step 1: Entity Selector -->
+      <div class="panel">
+        <div class="panel-title">1. Primary Entity</div>
+        <select id="entitySelect" onchange="onEntityChange()">
+          <option value="">-- Select Root Entity --</option>
+        </select>
+        <div id="entityMeta" class="subtitle" style="margin-top: 4px;"></div>
+      </div>
+
+      <!-- Step 2: Field Selector -->
+      <div class="panel" id="fieldsPanel" style="display: none;">
+        <div class="panel-title">2. Select Fields</div>
+        <input id="fieldSearch" placeholder="🔍 Search fields by name..." oninput="renderAvailableFields()">
+        
+        <div id="availableFieldsList" class="item-list" style="margin-bottom: 12px;"></div>
+
+        <div class="panel-title" style="margin-top: 10px;">
+          <span>Selected Fields (<span id="selectedCount">0</span>)</span>
+        </div>
+        <div id="selectedFieldsContainer"></div>
+      </div>
+
+      <!-- Step 3: Filters -->
+      <div class="panel" id="filtersPanel" style="display: none;">
+        <div class="panel-title">
+          <span>3. Filters</span>
+          <button class="btn btn-secondary btn-sm" onclick="addFilterRow()">+ Add Filter</button>
+        </div>
+        <div id="filtersContainer"></div>
+      </div>
+
+      <!-- Step 4: Sorting -->
+      <div class="panel" id="sortingPanel" style="display: none;">
+        <div class="panel-title">
+          <span>4. Sorting</span>
+          <button class="btn btn-secondary btn-sm" onclick="addSortRow()">+ Add Sort</button>
+        </div>
+        <div id="sortsContainer"></div>
+      </div>
+
+      <!-- Step 5: Preview & Export -->
+      <div class="panel" id="actionPanel" style="display: none;">
+        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+          <button class="btn btn-secondary" onclick="runPreview()">👁 Preview Sample</button>
+          <button class="btn" onclick="executeAndExport()">📊 Write to Sheet</button>
+        </div>
+
+        <label for="destinationSheet">Destination Sheet Name</label>
+        <input id="destinationSheet" value="Postdata Report">
+      </div>
+    </div>
+
+    <!-- PREVIEW RESULTS -->
+    <div id="previewResultsPanel" class="panel" style="display: none;">
+      <div class="panel-title">
+        <span>Preview Results</span>
+        <span id="previewStats" class="subtitle"></span>
+      </div>
+      <div id="previewTableContainer" class="table-container"></div>
+    </div>
+
+    <!-- DEVELOPER DIAGNOSTICS -->
+    <details id="devDiagnostics" style="display: none;">
+      <summary>🛠 Developer / Diagnostic Details</summary>
+      <div id="diagnosticContent" style="margin-top: 6px;"></div>
+    </details>
 
     <script>
-      function setStatus(message) {
-        document.getElementById("status").textContent = message;
+      // APP STATE
+      const state = {
+        connectionId: "",
+        catalog: null,
+        mode: "preset", // 'preset' | 'custom'
+        selectedEntityId: "",
+        selectedFields: [], // Array<{ fieldId, displayName, relationshipPathId, alias }>
+        filters: [],        // Array<{ fieldId, relationshipPathId, operator, values }>
+        sorting: [],        // Array<{ fieldId, relationshipPathId, direction }>
+        availableFields: [] // Flat list of selectable fields for active entity
+      };
+
+      function showAlert(message, type = "info") {
+        const box = document.getElementById("alertBox");
+        box.className = "alert alert-" + type;
+        box.textContent = message;
+        box.style.display = "block";
       }
 
-      function checkApi() {
-        setStatus("Checking API…");
+      function hideAlert() {
+        document.getElementById("alertBox").style.display = "none";
+      }
+
+      function connectDatabase() {
+        const connId = document.getElementById("connectionId").value.trim();
+        if (!connId) return showAlert("Please enter a connection identifier.", "error");
+
+        state.connectionId = connId;
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-loading";
+        badge.textContent = "Connecting…";
+        showAlert("Fetching semantic catalog for connection: " + connId + "…", "info");
+
         google.script.run
-          .withSuccessHandler(setStatus)
-          .withFailureHandler(function(error) { setStatus("Error: " + error.message); })
-          .checkPostdataApiFromSidebar();
+          .withSuccessHandler(onCatalogLoaded)
+          .withFailureHandler(onCatalogError)
+          .getSemanticCatalogFromSidebar(connId);
       }
 
-      function runQuery() {
-        const request = {
-          connectionId: document.getElementById("connectionId").value.trim(),
-          sql: document.getElementById("sql").value,
-          maxRows: 1000
+      function onCatalogLoaded(catalog) {
+        state.catalog = catalog;
+        hideAlert();
+
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-connected";
+        badge.textContent = catalog.database || "Connected";
+
+        document.getElementById("connectionDetails").textContent = 
+          "Catalog loaded (" + (catalog.entities ? catalog.entities.length : 0) + " entities available).";
+
+        document.getElementById("navTabs").style.display = "flex";
+        renderPresets();
+        renderEntityDropdown();
+        switchMode("preset");
+      }
+
+      function onCatalogError(error) {
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-disconnected";
+        badge.textContent = "Error";
+
+        showAlert("Connection/Catalog Error: " + error.message, "error");
+      }
+
+      function switchMode(mode) {
+        state.mode = mode;
+        const tabs = document.querySelectorAll(".tab-btn");
+        tabs[0].classList.toggle("active", mode === "preset");
+        tabs[1].classList.toggle("active", mode === "custom");
+
+        document.getElementById("presetPanel").style.display = mode === "preset" ? "block" : "none";
+        document.getElementById("builderSection").style.display = mode === "custom" ? "block" : "none";
+      }
+
+      // PRESET TEMPLATES
+      function renderPresets() {
+        const list = document.getElementById("templateList");
+        list.innerHTML = "";
+
+        if (!state.catalog || !state.catalog.templates || !state.catalog.templates.length) {
+          list.innerHTML = '<div class="item-row subtitle">No pre-configured templates available in catalog.</div>';
+          return;
+        }
+
+        state.catalog.templates.forEach(template => {
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `
+            <div class="item-info">
+              <span class="item-title">${escapeHtml(template.name)}</span>
+              <span class="item-subtitle">${escapeHtml(template.description || "Preset Report")}</span>
+            </div>
+            <button class="btn btn-sm" onclick="applyPreset('${template.id}')">Use Preset</button>
+          `;
+          list.appendChild(row);
+        });
+      }
+
+      function applyPreset(templateId) {
+        const template = state.catalog.templates.find(t => t.id === templateId);
+        if (!template) return;
+
+        switchMode("custom");
+        document.getElementById("entitySelect").value = template.primaryEntityId;
+        onEntityChange();
+
+        // Populate fields from template
+        state.selectedFields = template.fields.map(f => ({
+          fieldId: f.fieldId,
+          displayName: f.displayName,
+          relationshipPathId: f.relationshipPathId,
+          alias: f.displayName
+        }));
+
+        renderSelectedFields();
+        showAlert("Loaded preset: " + template.name, "success");
+      }
+
+      // ENTITY & FIELD SELECTION
+      function renderEntityDropdown() {
+        const select = document.getElementById("entitySelect");
+        select.innerHTML = '<option value="">-- Select Root Entity --</option>';
+
+        if (!state.catalog || !state.catalog.entities) return;
+
+        state.catalog.entities.forEach(entity => {
+          const opt = document.createElement("option");
+          opt.value = entity.id;
+          opt.textContent = entity.displayName + " (" + entity.category + ")";
+          select.appendChild(opt);
+        });
+      }
+
+      function onEntityChange() {
+        const entityId = document.getElementById("entitySelect").value;
+        state.selectedEntityId = entityId;
+        state.selectedFields = [];
+        state.filters = [];
+        state.sorting = [];
+
+        if (!entityId) {
+          document.getElementById("fieldsPanel").style.display = "none";
+          document.getElementById("filtersPanel").style.display = "none";
+          document.getElementById("sortingPanel").style.display = "none";
+          document.getElementById("actionPanel").style.display = "none";
+          return;
+        }
+
+        const entity = state.catalog.entities.find(e => e.id === entityId);
+        if (entity) {
+          document.getElementById("entityMeta").textContent = 
+            (entity.fields ? entity.fields.length : 0) + " fields, " + 
+            (entity.relationships ? entity.relationships.length : 0) + " relationships available.";
+        }
+
+        buildAvailableFieldsList(entity);
+        document.getElementById("fieldsPanel").style.display = "block";
+        document.getElementById("filtersPanel").style.display = "block";
+        document.getElementById("sortingPanel").style.display = "block";
+        document.getElementById("actionPanel").style.display = "block";
+
+        renderAvailableFields();
+        renderSelectedFields();
+        renderFilters();
+        renderSorts();
+      }
+
+      function buildAvailableFieldsList(entity) {
+        state.availableFields = [];
+        if (!entity) return;
+
+        // Direct Entity Fields
+        if (entity.fields) {
+          entity.fields.forEach(field => {
+            state.availableFields.push({
+              fieldId: field.id,
+              displayName: field.displayName,
+              entityName: entity.displayName,
+              dataType: field.semanticType || field.dataType,
+              isCustom: Boolean(field.isCustom),
+              relationshipPathId: undefined
+            });
+          });
+        }
+
+        // Relationship Fields
+        if (entity.relationships) {
+          entity.relationships.forEach(rel => {
+            const targetEntity = state.catalog.entities.find(e => e.id === rel.toEntityId);
+            if (targetEntity && targetEntity.fields) {
+              targetEntity.fields.forEach(field => {
+                state.availableFields.push({
+                  fieldId: field.id,
+                  displayName: rel.displayName + " → " + field.displayName,
+                  entityName: targetEntity.displayName,
+                  dataType: field.semanticType || field.dataType,
+                  isCustom: Boolean(field.isCustom),
+                  relationshipPathId: rel.id
+                });
+              });
+            }
+          });
+        }
+      }
+
+      function renderAvailableFields() {
+        const search = document.getElementById("fieldSearch").value.toLowerCase().trim();
+        const container = document.getElementById("availableFieldsList");
+        container.innerHTML = "";
+
+        const filtered = state.availableFields.filter(f => 
+          !search || f.displayName.toLowerCase().includes(search) || f.fieldId.toLowerCase().includes(search)
+        );
+
+        if (!filtered.length) {
+          container.innerHTML = '<div class="item-row subtitle">No matching fields found.</div>';
+          return;
+        }
+
+        filtered.forEach(field => {
+          const isSelected = state.selectedFields.some(sf => 
+            sf.fieldId === field.fieldId && sf.relationshipPathId === field.relationshipPathId
+          );
+
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = `
+            <div class="item-info">
+              <span class="item-title">
+                ${escapeHtml(field.displayName)}
+                ${field.isCustom ? '<span class="badge badge-custom">Custom</span>' : ''}
+                <span class="badge badge-type">${escapeHtml(field.dataType)}</span>
+              </span>
+              <span class="item-subtitle">${escapeHtml(field.fieldId)}</span>
+            </div>
+            <button class="btn btn-sm ${isSelected ? 'btn-secondary' : ''}" 
+                    onclick="toggleSelectField('${field.fieldId}', '${field.relationshipPathId || ''}')">
+              ${isSelected ? '✓ Added' : '+ Add'}
+            </button>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function toggleSelectField(fieldId, relPathId) {
+        const relId = relPathId || undefined;
+        const index = state.selectedFields.findIndex(sf => 
+          sf.fieldId === fieldId && sf.relationshipPathId === relId
+        );
+
+        if (index >= 0) {
+          state.selectedFields.splice(index, 1);
+        } else {
+          const field = state.availableFields.find(f => 
+            f.fieldId === fieldId && f.relationshipPathId === relId
+          );
+          if (field) {
+            state.selectedFields.push({
+              fieldId: field.fieldId,
+              displayName: field.displayName,
+              relationshipPathId: field.relationshipPathId,
+              alias: field.displayName
+            });
+          }
+        }
+
+        renderAvailableFields();
+        renderSelectedFields();
+      }
+
+      function renderSelectedFields() {
+        const container = document.getElementById("selectedFieldsContainer");
+        container.innerHTML = "";
+        document.getElementById("selectedCount").textContent = state.selectedFields.length;
+
+        if (!state.selectedFields.length) {
+          container.innerHTML = '<div class="subtitle">No fields selected yet. Add fields above.</div>';
+          return;
+        }
+
+        state.selectedFields.forEach((sf, idx) => {
+          const card = document.createElement("div");
+          card.className = "selected-field-card";
+          card.innerHTML = `
+            <div class="selected-field-header">
+              <span class="item-title">${idx + 1}. ${escapeHtml(sf.displayName)}</span>
+              <div class="selected-field-controls">
+                <button class="btn btn-secondary btn-sm" onclick="moveField(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                <button class="btn btn-secondary btn-sm" onclick="moveField(${idx}, 1)" ${idx === state.selectedFields.length - 1 ? 'disabled' : ''}>▼</button>
+                <button class="btn btn-danger btn-sm" onclick="removeSelectedField(${idx})">✕</button>
+              </div>
+            </div>
+            <div style="margin-top: 4px;">
+              <input placeholder="Header Alias" value="${escapeHtml(sf.alias || sf.displayName)}" 
+                     onchange="updateFieldAlias(${idx}, this.value)">
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      function moveField(idx, delta) {
+        const target = idx + delta;
+        if (target < 0 || target >= state.selectedFields.length) return;
+        const item = state.selectedFields.splice(idx, 1)[0];
+        state.selectedFields.splice(target, 0, item);
+        renderSelectedFields();
+      }
+
+      function removeSelectedField(idx) {
+        state.selectedFields.splice(idx, 1);
+        renderAvailableFields();
+        renderSelectedFields();
+      }
+
+      function updateFieldAlias(idx, alias) {
+        if (state.selectedFields[idx]) {
+          state.selectedFields[idx].alias = alias.trim() || state.selectedFields[idx].displayName;
+        }
+      }
+
+      // FILTERS
+      function addFilterRow() {
+        if (!state.availableFields.length) return;
+        const first = state.availableFields[0];
+        state.filters.push({
+          fieldId: first.fieldId,
+          relationshipPathId: first.relationshipPathId,
+          operator: "equals",
+          values: [""]
+        });
+        renderFilters();
+      }
+
+      function renderFilters() {
+        const container = document.getElementById("filtersContainer");
+        container.innerHTML = "";
+
+        if (!state.filters.length) {
+          container.innerHTML = '<div class="subtitle">No filter rules applied.</div>';
+          return;
+        }
+
+        state.filters.forEach((filter, idx) => {
+          const row = document.createElement("div");
+          row.className = "builder-row";
+          
+          let fieldOpts = state.availableFields.map(f => 
+            `<option value="${f.fieldId}" data-rel="${f.relationshipPathId || ''}" 
+              ${f.fieldId === filter.fieldId && f.relationshipPathId === filter.relationshipPathId ? 'selected' : ''}>
+              ${escapeHtml(f.displayName)}
+            </option>`
+          ).join("");
+
+          row.innerHTML = `
+            <div class="row-grid">
+              <select onchange="updateFilterField(${idx}, this)">${fieldOpts}</select>
+              <select onchange="updateFilterOp(${idx}, this.value)">
+                <option value="equals" ${filter.operator === 'equals' ? 'selected' : ''}>Equals</option>
+                <option value="not_equals" ${filter.operator === 'not_equals' ? 'selected' : ''}>Not Equals</option>
+                <option value="contains" ${filter.operator === 'contains' ? 'selected' : ''}>Contains</option>
+                <option value="starts_with" ${filter.operator === 'starts_with' ? 'selected' : ''}>Starts With</option>
+                <option value="greater_than" ${filter.operator === 'greater_than' ? 'selected' : ''}>&gt; Greater Than</option>
+                <option value="greater_than_or_equal" ${filter.operator === 'greater_than_or_equal' ? 'selected' : ''}>&ge; Greater or Equal</option>
+                <option value="less_than" ${filter.operator === 'less_than' ? 'selected' : ''}>&lt; Less Than</option>
+                <option value="less_than_or_equal" ${filter.operator === 'less_than_or_equal' ? 'selected' : ''}>&le; Less or Equal</option>
+                <option value="is_null" ${filter.operator === 'is_null' ? 'selected' : ''}>Is Null</option>
+                <option value="is_not_null" ${filter.operator === 'is_not_null' ? 'selected' : ''}>Is Not Null</option>
+              </select>
+            </div>
+            ${filter.operator !== 'is_null' && filter.operator !== 'is_not_null' ? `
+              <div style="display: flex; gap: 6px;">
+                <input placeholder="Filter Value" value="${escapeHtml(filter.values[0] != null ? filter.values[0] : '')}"
+                       onchange="updateFilterVal(${idx}, this.value)">
+                <button class="btn btn-danger btn-sm" onclick="removeFilter(${idx})">✕</button>
+              </div>
+            ` : `
+              <div style="display: flex; justify-content: flex-end;">
+                <button class="btn btn-danger btn-sm" onclick="removeFilter(${idx})">✕ Remove</button>
+              </div>
+            `}
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function updateFilterField(idx, select) {
+        const opt = select.options[select.selectedIndex];
+        state.filters[idx].fieldId = opt.value;
+        state.filters[idx].relationshipPathId = opt.getAttribute("data-rel") || undefined;
+      }
+
+      function updateFilterOp(idx, op) {
+        state.filters[idx].operator = op;
+        renderFilters();
+      }
+
+      function updateFilterVal(idx, val) {
+        state.filters[idx].values = [val];
+      }
+
+      function removeFilter(idx) {
+        state.filters.splice(idx, 1);
+        renderFilters();
+      }
+
+      // SORTS
+      function addSortRow() {
+        if (!state.availableFields.length) return;
+        const first = state.availableFields[0];
+        state.sorting.push({
+          fieldId: first.fieldId,
+          relationshipPathId: first.relationshipPathId,
+          direction: "asc"
+        });
+        renderSorts();
+      }
+
+      function renderSorts() {
+        const container = document.getElementById("sortsContainer");
+        container.innerHTML = "";
+
+        if (!state.sorting.length) {
+          container.innerHTML = '<div class="subtitle">No sorting conditions applied.</div>';
+          return;
+        }
+
+        state.sorting.forEach((sort, idx) => {
+          const row = document.createElement("div");
+          row.className = "builder-row";
+          
+          let fieldOpts = state.availableFields.map(f => 
+            `<option value="${f.fieldId}" data-rel="${f.relationshipPathId || ''}" 
+              ${f.fieldId === sort.fieldId && f.relationshipPathId === sort.relationshipPathId ? 'selected' : ''}>
+              ${escapeHtml(f.displayName)}
+            </option>`
+          ).join("");
+
+          row.innerHTML = `
+            <div style="display: flex; gap: 6px;">
+              <select onchange="updateSortField(${idx}, this)">${fieldOpts}</select>
+              <select onchange="updateSortDir(${idx}, this.value)" style="width: 100px;">
+                <option value="asc" ${sort.direction === 'asc' ? 'selected' : ''}>ASC ▲</option>
+                <option value="desc" ${sort.direction === 'desc' ? 'selected' : ''}>DESC ▼</option>
+              </select>
+              <button class="btn btn-danger btn-sm" onclick="removeSort(${idx})">✕</button>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      function updateSortField(idx, select) {
+        const opt = select.options[select.selectedIndex];
+        state.sorting[idx].fieldId = opt.value;
+        state.sorting[idx].relationshipPathId = opt.getAttribute("data-rel") || undefined;
+      }
+
+      function updateSortDir(idx, dir) {
+        state.sorting[idx].direction = dir;
+      }
+
+      function removeSort(idx) {
+        state.sorting.splice(idx, 1);
+        renderSorts();
+      }
+
+      // REPORT DEFINITION CONSTRUCTOR
+      function buildReportDefinition() {
+        if (!state.selectedEntityId) throw new Error("Please select a root entity.");
+        if (!state.selectedFields.length) throw new Error("Please select at least one field.");
+
+        return {
+          id: "custom_report_" + Date.now(),
+          name: "Custom Postdata Report",
+          version: "1.0.0",
+          rootEntityId: state.selectedEntityId,
+          selectedFields: state.selectedFields.map(sf => ({
+            fieldId: sf.fieldId,
+            alias: sf.alias !== sf.displayName ? sf.alias : undefined,
+            relationshipPathId: sf.relationshipPathId
+          })),
+          filters: state.filters.map(f => ({
+            fieldId: f.fieldId,
+            relationshipPathId: f.relationshipPathId,
+            operator: f.operator,
+            values: f.operator === 'is_null' || f.operator === 'is_not_null' ? [] : f.values
+          })),
+          sorting: state.sorting.map(s => ({
+            fieldId: s.fieldId,
+            relationshipPathId: s.relationshipPathId,
+            direction: s.direction
+          })),
+          limit: 1000
         };
+      }
 
-        if (!request.connectionId) return setStatus("Enter a connection ID.");
-        if (!request.sql.trim()) return setStatus("Enter a SQL query.");
+      // PREVIEW & EXECUTE
+      function runPreview() {
+        hideAlert();
+        let reportDef;
+        try {
+          reportDef = buildReportDefinition();
+        } catch (e) {
+          return showAlert(e.message, "error");
+        }
 
-        setStatus("Running query…");
+        showAlert("Running preview…", "info");
+        const request = { connectionId: state.connectionId, reportDefinition: reportDef };
+
         google.script.run
-          .withSuccessHandler(function(report) {
-            google.script.run
-              .withSuccessHandler(function(result) {
-                setStatus(
-                  "Imported " + result.rowCount + " rows into " +
-                  result.sheetName + (result.truncated ? " (truncated)." : ".")
-                );
-              })
-              .withFailureHandler(function(error) { setStatus("Sheet error: " + error.message); })
-              .writeReportToSheetFromSidebar(document.getElementById("sheetName").value, report);
+          .withSuccessHandler(onPreviewSuccess)
+          .withFailureHandler(onPreviewError)
+          .previewPostdataReportFromSidebar(request);
+      }
+
+      function onPreviewSuccess(result) {
+        hideAlert();
+        document.getElementById("previewResultsPanel").style.display = "block";
+        document.getElementById("previewStats").textContent = 
+          result.totalRowsReturned + " rows in " + result.executionTimeMs + "ms" +
+          (result.truncated ? " (truncated)" : "");
+
+        renderPreviewTable(result.columns, result.rows);
+
+        // Render dev diagnostics if summary provided
+        if (result.queryPlanSummary) {
+          document.getElementById("devDiagnostics").style.display = "block";
+          document.getElementById("diagnosticContent").innerHTML = `
+            <p><strong>Root Entity:</strong> ${escapeHtml(result.queryPlanSummary.rootEntityId)}</p>
+            <p><strong>Joined Entities:</strong> ${escapeHtml(result.queryPlanSummary.joinedEntities.join(", ") || "None")}</p>
+            <p><strong>Filters Applied:</strong> ${result.queryPlanSummary.filterCount}</p>
+            <pre>${escapeHtml(JSON.stringify(result.queryPlanSummary, null, 2))}</pre>
+          `;
+        }
+      }
+
+      function onPreviewError(error) {
+        showAlert("Preview Error: " + error.message, "error");
+      }
+
+      function renderPreviewTable(columns, rows) {
+        const container = document.getElementById("previewTableContainer");
+        if (!columns || !columns.length) {
+          container.innerHTML = '<div class="subtitle" style="padding: 10px;">No columns returned.</div>';
+          return;
+        }
+
+        let html = "<table><thead><tr>";
+        columns.forEach(col => {
+          html += `<th>${escapeHtml(col.label || col.name)}</th>`;
+        });
+        html += "</tr></thead><tbody>";
+
+        if (!rows || !rows.length) {
+          html += `<tr><td colspan="${columns.length}" class="null-cell">No rows returned.</td></tr>`;
+        } else {
+          rows.forEach(row => {
+            html += "<tr>";
+            columns.forEach((_, idx) => {
+              const val = row[idx];
+              if (val === null || val === undefined) {
+                html += '<td class="null-cell">NULL</td>';
+              } else if (typeof val === "object") {
+                html += `<td>${escapeHtml(JSON.stringify(val))}</td>`;
+              } else {
+                html += `<td>${escapeHtml(String(val))}</td>`;
+              }
+            });
+            html += "</tr>";
+          });
+        }
+
+        html += "</tbody></table>";
+        container.innerHTML = html;
+      }
+
+      function executeAndExport() {
+        hideAlert();
+        let reportDef;
+        try {
+          reportDef = buildReportDefinition();
+        } catch (e) {
+          return showAlert(e.message, "error");
+        }
+
+        const sheetName = document.getElementById("destinationSheet").value.trim() || "Postdata Report";
+        const request = { connectionId: state.connectionId, reportDefinition: reportDef };
+
+        showAlert("Executing report and writing to sheet '" + sheetName + "'…", "info");
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            showAlert("Successfully wrote " + res.rowCount + " rows to '" + res.sheetName + "'" +
+                      (res.truncated ? " (truncated)." : "."), "success");
           })
-          .withFailureHandler(function(error) { setStatus("Query error: " + error.message); })
-          .queryPostdataReportFromSidebar(request);
+          .withFailureHandler(function(error) {
+            showAlert("Export Error: " + error.message, "error");
+          })
+          .executeAndWritePostdataReportFromSidebar(sheetName, request);
+      }
+
+      function escapeHtml(str) {
+        if (str == null) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
       }
     </script>
   </body>

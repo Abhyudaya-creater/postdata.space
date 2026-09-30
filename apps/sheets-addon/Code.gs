@@ -43,6 +43,50 @@ function checkPostdataApiFromSidebar() {
   return "Postdata API is reachable.";
 }
 
+function getSemanticCatalogFromSidebar(connectionId) {
+  if (!connectionId) throw new Error("connectionId is required.");
+  const response = fetchPostdata_("/api/v1/semantic/catalog?connectionId=" + encodeURIComponent(connectionId), "get");
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    throw new Error(body.message || body.error || "Failed to load semantic catalog.");
+  }
+
+  return body;
+}
+
+function previewPostdataReportFromSidebar(request) {
+  if (!request || typeof request !== "object") throw new Error("Invalid preview request.");
+  const response = fetchPostdata_("/api/v1/reports/preview", "post", request);
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    throw new Error(body.message || body.error || "Report preview failed.");
+  }
+
+  return body;
+}
+
+function executePostdataReportFromSidebar(request) {
+  if (!request || typeof request !== "object") throw new Error("Invalid execute request.");
+  const response = fetchPostdata_("/api/v1/reports/execute", "post", request);
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    throw new Error(body.message || body.error || "Report execution failed.");
+  }
+
+  return body;
+}
+
+function executeAndWritePostdataReportFromSidebar(sheetName, request) {
+  const report = executePostdataReportFromSidebar(request);
+  return writeReportToSheetFromSidebar(sheetName, report);
+}
+
 function queryPostdataReportFromSidebar(request) {
   if (!request || typeof request !== "object") throw new Error("Invalid report request.");
   const config = getPostdataConfig_();
@@ -71,7 +115,7 @@ function writeReportToSheetFromSidebar(sheetName, report) {
 
   sheet.clearContents();
 
-  const headers = report.columns.map(function(column) { return column.name; });
+  const headers = report.columns.map(function(column) { return column.label || column.name; });
   if (headers.length) sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
 
   if (report.rows.length && headers.length) {
