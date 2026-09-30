@@ -108,7 +108,7 @@ SELECT
   src_ns.nspname AS source_schema,
   src_tbl.relname AS source_table,
   ARRAY(
-    SELECT attname FROM pg_attribute
+    SELECT attname::text FROM pg_attribute
     WHERE attrelid = con.conrelid AND attnum = ANY(con.conkey)
     ORDER BY array_position(con.conkey, attnum)
   ) AS source_columns,
@@ -116,7 +116,7 @@ SELECT
   ref_tbl.relname AS target_table,
   COALESCE(
     ARRAY(
-      SELECT attname FROM pg_attribute
+      SELECT attname::text FROM pg_attribute
       WHERE attrelid = con.confrelid AND attnum = ANY(con.confkey)
       ORDER BY array_position(con.confkey, attnum)
     ),
@@ -165,7 +165,8 @@ export async function introspectPostgres(
 
   try {
     await client.query("BEGIN READ ONLY");
-    await client.query("SET LOCAL statement_timeout = $1", [timeoutMs]);
+    const safeTimeoutMs = Math.max(1_000, Math.min(Number(timeoutMs) || 15_000, 60_000));
+    await client.query("SELECT set_config('statement_timeout', $1::text, true)", [String(safeTimeoutMs)]);
 
     // Query 1: Database name and server version
     const serverInfoResult = await client.query<{ database: string; server_version: string }>(

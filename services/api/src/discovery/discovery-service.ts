@@ -122,7 +122,18 @@ export function buildSchemaCatalog(rawData: IntrospectionRawData): SchemaCatalog
   const uniqueKeysByEntity = new Map<string, string[][]>();
   const fksByEntity = new Map<string, RawConstraintRecord[]>();
 
+  function normalizeStringArray(val: unknown): string[] {
+    if (Array.isArray(val)) return val.map(String);
+    if (typeof val === "string") {
+      const cleaned = val.replace(/^\{|\}$/g, "").trim();
+      return cleaned ? cleaned.split(",").map((s) => s.trim().replace(/^"|"$/g, "")) : [];
+    }
+    return [];
+  }
+
   for (const con of rawData.constraints) {
+    con.source_columns = normalizeStringArray(con.source_columns);
+    con.target_columns = normalizeStringArray(con.target_columns);
     const key = entityKey(con.source_schema, con.source_table);
 
     if (con.constraint_type === "p") {

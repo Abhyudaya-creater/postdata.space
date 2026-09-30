@@ -4,7 +4,10 @@ import type { SecretStore } from "../secret-store.js";
 import { resolveStoredConnection } from "../connection-service.js";
 import { discoverSemanticCatalog } from "../semantic/semantic-service.js";
 import type {
+  QueryPlan,
   ReportDefinition,
+  ReportExecutionColumn,
+  ReportExecutionResult,
   ReportPreviewColumn,
   ReportPreviewResult,
 } from "../../../../packages/shared/src/reporting.js";
@@ -24,17 +27,50 @@ export type ExecuteReportPreviewResult =
       details?: unknown;
     };
 
-export async function executeReportPreview(
+export type ExecuteReportExecutionResult =
+  | { ok: true; status: 200; result: ReportExecutionResult }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      message: string;
+      details?: unknown;
+    };
+
+type QueryExecutionPayload = {
+  plan: QueryPlan;
+  renderedSql: string;
+  finalRows: unknown[][];
+  isTruncated: boolean;
+  executionTimeMs: number;
+};
+
+type RunReportInternalResult =
+  | { ok: true; payload: QueryExecutionPayload }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      message: string;
+      details?: unknown;
+    };
+
+/**
+ * Shared internal execution engine that resolves connection and catalog,
+ * validates the declarative ReportDefinition, builds the QueryPlan, renders
+ * parameterized safe SQL, and executes against PostgreSQL inside a read-only transaction.
+ */
+async function runReportQueryInternal(
   connectionId: string,
   userSubject: string,
   definition: ReportDefinition,
   mStore: ConnectionMetadataStore,
   sStore: SecretStore,
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-): Promise<ExecuteReportPreviewResult> {
+  timeoutMs: number,
+): Promise<RunReportInternalResult> {
   const startTime = Date.now();
 
-  // 1. Resolve stored connection
+  // 1. Resolve stored connection with user ownership isolation
   const connection = await resolveStoredConnection(connectionId, userSubject, mStore, sStore);
   if (!connection) {
     return {
@@ -68,7 +104,7 @@ export async function executeReportPreview(
     };
   }
 
-  // 4. Plan the query
+  // 4. Plan the query (deterministic aliases, join de-duplication, parameterized filters)
   const plan = QueryPlanner.plan(validation.resolved);
 
   // 5. Render SQL with read-only safety validation
@@ -84,7 +120,7 @@ export async function executeReportPreview(
     };
   }
 
-  // 6. Execute against PostgreSQL database
+  // 6. Execute against PostgreSQL database within a read-only transaction
   const client = new Client({
     host: connection.host,
     port: connection.port,
@@ -98,7 +134,8 @@ export async function executeReportPreview(
   try {
     await client.connect();
     await client.query("BEGIN READ ONLY");
-    await client.query("SET LOCAL statement_timeout = $1", [timeoutMs]);
+    const safeTimeoutMs = Math.max(1_000, Math.min(Number(timeoutMs) || DEFAULT_TIMEOUT_MS, 60_000));
+    await client.query("SELECT set_config('statement_timeout', $1::text, true)", [String(safeTimeoutMs)]);
 
     const queryResult = await client.query({
       text: renderedSql,
@@ -111,32 +148,16 @@ export async function executeReportPreview(
 
     await client.query("ROLLBACK");
 
-    const columns: ReportPreviewColumn[] = plan.selects.map((s) => ({
-      name: s.columnAlias,
-      label: s.displayName,
-      dataType: s.dataType,
-      semanticType: s.semanticType,
-      fieldId: s.fieldId,
-    }));
-
     const executionTimeMs = Date.now() - startTime;
 
     return {
       ok: true,
-      status: 200,
-      result: {
-        columns,
-        rows: finalRows,
-        truncated: isTruncated,
-        totalRowsReturned: finalRows.length,
+      payload: {
+        plan,
+        renderedSql,
+        finalRows,
+        isTruncated,
         executionTimeMs,
-        queryPlanSummary: {
-          rootEntityId: plan.rootTable.entityId,
-          joinedEntities: Array.from(new Set(plan.joins.map((j) => j.entityId))),
-          filterCount: plan.where.length,
-          sortCount: plan.orderBy.length,
-          renderedSql,
-        },
       },
     };
   } catch (error: unknown) {
@@ -165,4 +186,115 @@ export async function executeReportPreview(
       await client.end();
     } catch {}
   }
+}
+
+/**
+ * Executes a declarative report in PREVIEW mode.
+ * Preserves existing preview contracts with columnAlias and queryPlanSummary.
+ */
+export async function executeReportPreview(
+  connectionId: string,
+  userSubject: string,
+  definition: ReportDefinition,
+  mStore: ConnectionMetadataStore,
+  sStore: SecretStore,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<ExecuteReportPreviewResult> {
+  const result = await runReportQueryInternal(
+    connectionId,
+    userSubject,
+    definition,
+    mStore,
+    sStore,
+    timeoutMs,
+  );
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const { plan, renderedSql, finalRows, isTruncated, executionTimeMs } = result.payload;
+
+  const columns: ReportPreviewColumn[] = plan.selects.map((s) => ({
+    name: s.columnAlias,
+    label: s.displayName,
+    dataType: s.dataType,
+    semanticType: s.semanticType,
+    fieldId: s.fieldId,
+  }));
+
+  return {
+    ok: true,
+    status: 200,
+    result: {
+      columns,
+      rows: finalRows,
+      truncated: isTruncated,
+      totalRowsReturned: finalRows.length,
+      executionTimeMs,
+      queryPlanSummary: {
+        rootEntityId: plan.rootTable.entityId,
+        joinedEntities: Array.from(new Set(plan.joins.map((j) => j.entityId))),
+        filterCount: plan.where.length,
+        sortCount: plan.orderBy.length,
+        renderedSql,
+      },
+    },
+  };
+}
+
+/**
+ * Executes a declarative report in FULL EXECUTION mode for destination consumption (e.g. Google Sheets).
+ *
+ * Deterministic column ordering:
+ * - ReportExecutionColumn[] order matches exact ReportDefinition.selectedFields order.
+ * - Every row array's value index strictly aligns with columns[index].
+ * - Column name is the human-readable header (displayName / alias).
+ *
+ * Explicit truncation semantics:
+ * - totalRowsReturned: exact count of rows returned in payload (rows.length).
+ * - truncated: true if result was capped at plan.limit and more rows existed in database.
+ */
+export async function executeReport(
+  connectionId: string,
+  userSubject: string,
+  definition: ReportDefinition,
+  mStore: ConnectionMetadataStore,
+  sStore: SecretStore,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<ExecuteReportExecutionResult> {
+  const result = await runReportQueryInternal(
+    connectionId,
+    userSubject,
+    definition,
+    mStore,
+    sStore,
+    timeoutMs,
+  );
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const { plan, finalRows, isTruncated, executionTimeMs } = result.payload;
+
+  // Exact 1-to-1 deterministic column mapping matching selectedFields order
+  const columns: ReportExecutionColumn[] = plan.selects.map((s) => ({
+    name: s.displayName, // user-facing header label for Google Sheets
+    fieldId: s.fieldId,
+    dataType: s.dataType,
+    semanticType: s.semanticType,
+  }));
+
+  return {
+    ok: true,
+    status: 200,
+    result: {
+      columns,
+      rows: finalRows,
+      truncated: isTruncated,
+      totalRowsReturned: finalRows.length,
+      executionTimeMs,
+    },
+  };
 }

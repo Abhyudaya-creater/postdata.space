@@ -77,7 +77,8 @@ export async function executeReadOnlyReport(input: QueryReportInput): Promise<Qu
   try {
     await client.connect();
     await client.query("BEGIN READ ONLY");
-    await client.query("SET LOCAL statement_timeout = $1", [timeoutMs]);
+    const safeTimeoutMs = Math.max(1_000, Math.min(Number(timeoutMs) || 15_000, 60_000));
+    await client.query("SELECT set_config('statement_timeout', $1::text, true)", [String(safeTimeoutMs)]);
 
     const boundedSql = `SELECT * FROM (${validation.normalizedSql}) AS postdata_report LIMIT ${maxRows + 1}`;
     const result = await client.query({ text: boundedSql, rowMode: "array" });

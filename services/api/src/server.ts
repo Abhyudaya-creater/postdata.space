@@ -3,6 +3,7 @@ import { health } from "./health.js";
 import {
   authenticateRequest,
   handleCreateConnection,
+  handleExecuteReport,
   handleGetDiscoveryCatalog,
   handleGetSemanticCatalog,
   handlePostDiscoveryCatalog,
@@ -114,6 +115,11 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.method === "POST" && path === "/api/v1/reports/execute") {
+    void handleProtected(request, response, handleExecuteReport);
+    return;
+  }
+
   if (request.method === "GET" && path === "/api/v1/discovery/catalog") {
     void handleProtectedGet(request, response, handleGetDiscoveryCatalog);
     return;
@@ -144,6 +150,7 @@ const server = createServer((request, response) => {
         "POST /api/v1/connections",
         "POST /api/v1/reports/query",
         "POST /api/v1/reports/preview",
+        "POST /api/v1/reports/execute",
         "GET /api/v1/discovery/catalog",
         "POST /api/v1/discovery/catalog",
         "GET /api/v1/semantic/catalog",

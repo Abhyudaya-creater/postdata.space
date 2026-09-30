@@ -8,7 +8,7 @@ import { executeReadOnlyReport } from "./report.js";
 import { authenticateApiRequest, type AuthenticatedUser } from "./auth.js";
 import { discoverCatalog } from "./discovery/discovery-service.js";
 import { discoverSemanticCatalog } from "./semantic/semantic-service.js";
-import { executeReportPreview } from "./reporting/report-execution-service.js";
+import { executeReport, executeReportPreview } from "./reporting/report-execution-service.js";
 import type { ReportDefinition } from "../../../packages/shared/src/reporting.js";
 import type { ConnectionMetadataStore } from "./connection-store.js";
 import type { SecretStore } from "./secret-store.js";
@@ -302,6 +302,42 @@ export async function handlePreviewReport(
   }
 
   const result = await executeReportPreview(connectionId, user.subject, reportDefinition, mStore, sStore);
+  if (!result.ok) {
+    return {
+      status: result.status,
+      body: {
+        error: result.error,
+        message: result.message,
+        ...(result.details ? { details: result.details } : {}),
+      },
+    };
+  }
+
+  return { status: 200, body: result.result };
+}
+
+export async function handleExecuteReport(
+  body: unknown,
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+  sStore: SecretStore = getSecretStore(),
+) {
+  if (!body || typeof body !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "Request body must be an object." } };
+  }
+
+  const value = body as Record<string, unknown>;
+  const connectionId = typeof value.connectionId === "string" ? value.connectionId.trim() : "";
+  if (!connectionId) {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "connectionId is required." } };
+  }
+
+  const reportDefinition = value.reportDefinition as ReportDefinition;
+  if (!reportDefinition || typeof reportDefinition !== "object") {
+    return { status: 400, body: { error: "VALIDATION_ERROR", message: "reportDefinition is required." } };
+  }
+
+  const result = await executeReport(connectionId, user.subject, reportDefinition, mStore, sStore);
   if (!result.ok) {
     return {
       status: result.status,

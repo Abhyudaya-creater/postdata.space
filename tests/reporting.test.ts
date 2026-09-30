@@ -370,3 +370,116 @@ describe("Phase 1D: Acceptance Template (Amura 17-column report)", () => {
     assert.ok(sql.includes("LIMIT 501"));
   });
 });
+
+describe("Phase 2 Backend: Deterministic Column Ordering & Truncation Semantics", () => {
+  const catalog = KylasSemanticCatalogBuilder.build(sampleSchemaCatalog);
+
+  test("preserves exact user-specified selectedFields order and aliases regardless of physical table order", () => {
+    // Deliberately specify fields in non-physical, mixed entity order with custom aliases
+    const report: ReportDefinition = {
+      id: "ordered_report",
+      name: "Ordered Report",
+      version: "1.0.0",
+      rootEntityId: "lead",
+      selectedFields: [
+        { fieldId: "lead.last_name", alias: "Family Name" },
+        { fieldId: "user.first_name", alias: "Owner First", relationshipPathId: "lead->user" },
+        { fieldId: "lead.created_at", alias: "Creation Timestamp" },
+        { fieldId: "lead.id", alias: "Lead Number" },
+      ],
+      limit: 25,
+    };
+
+    const validation = ReportValidator.validate(report, catalog);
+    assert.equal(validation.valid, true);
+    if (!validation.valid) return;
+
+    assert.equal(validation.resolved.selectedFields.length, 4);
+    assert.equal(validation.resolved.selectedFields[0]?.fieldId, "lead.last_name");
+    assert.equal(validation.resolved.selectedFields[0]?.displayName, "Family Name");
+    assert.equal(validation.resolved.selectedFields[1]?.fieldId, "user.first_name");
+    assert.equal(validation.resolved.selectedFields[1]?.displayName, "Owner First");
+    assert.equal(validation.resolved.selectedFields[2]?.fieldId, "lead.created_at");
+    assert.equal(validation.resolved.selectedFields[2]?.displayName, "Creation Timestamp");
+    assert.equal(validation.resolved.selectedFields[3]?.fieldId, "lead.id");
+    assert.equal(validation.resolved.selectedFields[3]?.displayName, "Lead Number");
+
+    const plan = QueryPlanner.plan(validation.resolved);
+    assert.equal(plan.selects.length, 4);
+    // Verifies that plan.selects order matches exact selectedFields order
+    assert.equal(plan.selects[0]?.fieldId, "lead.last_name");
+    assert.equal(plan.selects[0]?.displayName, "Family Name");
+    assert.equal(plan.selects[1]?.fieldId, "user.first_name");
+    assert.equal(plan.selects[1]?.displayName, "Owner First");
+    assert.equal(plan.selects[2]?.fieldId, "lead.created_at");
+    assert.equal(plan.selects[2]?.displayName, "Creation Timestamp");
+    assert.equal(plan.selects[3]?.fieldId, "lead.id");
+    assert.equal(plan.selects[3]?.displayName, "Lead Number");
+
+    const sql = SqlRenderer.render(plan, true);
+    // First selected column in SQL must be last_name, not id or created_at
+    const selectLine = sql.split("\nFROM")[0] ?? "";
+    const col0Pos = selectLine.indexOf('"last_name"');
+    const col1Pos = selectLine.indexOf('"first_name"');
+    const col2Pos = selectLine.indexOf('"created_at"');
+    const col3Pos = selectLine.indexOf('"id"');
+    assert.ok(col0Pos < col1Pos, "last_name must precede first_name in SELECT");
+    assert.ok(col1Pos < col2Pos, "first_name must precede created_at in SELECT");
+    assert.ok(col2Pos < col3Pos, "created_at must precede id in SELECT");
+  });
+
+  test("enforces resource protection and over-fetch for truncation detection", () => {
+    // Default limit
+    const reportDefault: ReportDefinition = {
+      id: "limit_default",
+      name: "Default Limit",
+      version: "1.0.0",
+      rootEntityId: "lead",
+      selectedFields: [{ fieldId: "lead.id" }],
+    };
+    const valDefault = ReportValidator.validate(reportDefault, catalog);
+    assert.equal(valDefault.valid, true);
+    if (valDefault.valid) {
+      assert.equal(valDefault.resolved.effectiveLimit, 1_000);
+      const plan = QueryPlanner.plan(valDefault.resolved);
+      const sql = SqlRenderer.render(plan, true);
+      assert.ok(sql.includes("LIMIT 1001"));
+    }
+
+    // Explicit custom limit
+    const reportCustom: ReportDefinition = {
+      id: "limit_custom",
+      name: "Custom Limit",
+      version: "1.0.0",
+      rootEntityId: "lead",
+      selectedFields: [{ fieldId: "lead.id" }],
+      limit: 200,
+    };
+    const valCustom = ReportValidator.validate(reportCustom, catalog);
+    assert.equal(valCustom.valid, true);
+    if (valCustom.valid) {
+      assert.equal(valCustom.resolved.effectiveLimit, 200);
+      const plan = QueryPlanner.plan(valCustom.resolved);
+      const sql = SqlRenderer.render(plan, true);
+      assert.ok(sql.includes("LIMIT 201"));
+    }
+
+    // Clamped limit at 10,000 maximum
+    const reportClamped: ReportDefinition = {
+      id: "limit_clamped",
+      name: "Clamped Limit",
+      version: "1.0.0",
+      rootEntityId: "lead",
+      selectedFields: [{ fieldId: "lead.id" }],
+      limit: 50_000,
+    };
+    const valClamped = ReportValidator.validate(reportClamped, catalog);
+    assert.equal(valClamped.valid, true);
+    if (valClamped.valid) {
+      assert.equal(valClamped.resolved.effectiveLimit, 10_000);
+      const plan = QueryPlanner.plan(valClamped.resolved);
+      const sql = SqlRenderer.render(plan, true);
+      assert.ok(sql.includes("LIMIT 10001"));
+    }
+  });
+});

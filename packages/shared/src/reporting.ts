@@ -125,3 +125,28 @@ export type ReportPreviewResult = {
     renderedSql: string;
   };
 };
+
+export type ReportExecutionColumn = {
+  name: string; // The display name / header label for the column (alias ?? displayName)
+  fieldId: string;
+  dataType: string;
+  semanticType: SemanticType;
+};
+
+export type ReportExecutionResult = {
+  columns: ReportExecutionColumn[];
+  rows: unknown[][];
+  truncated: boolean;
+  totalRowsReturned: number;
+  executionTimeMs: number;
+};
+
+export type ReportExecutionRequest = {
+  connectionId: string;
+  reportDefinition: ReportDefinition;
+};
+
+export type ReportPreviewRequest = {
+  connectionId: string;
+  reportDefinition: ReportDefinition;
+};
