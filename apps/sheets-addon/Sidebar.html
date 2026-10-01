@@ -329,14 +329,61 @@
     <div id="alertBox" class="alert alert-info" style="display: none;"></div>
 
     <!-- Connection Section -->
-    <div class="connection-card">
-      <label for="connectionId">Connection Identifier</label>
-      <div style="display: flex; gap: 6px;">
-        <input id="connectionId" placeholder="e.g. conn-crm-prod" value="default-connection">
-        <button class="btn btn-secondary btn-sm" onclick="connectDatabase()">Connect</button>
+    <div id="connectionFormSection" class="connection-card">
+      <div class="panel-title" style="margin-bottom: 2px;">CONNECT POSTGRESQL DATABASE</div>
+      <p class="subtitle" style="margin-bottom: 10px;">Connect your PostgreSQL database to build reports.</p>
+
+      <div style="display: flex; gap: 8px;">
+        <div style="flex: 2;">
+          <label for="dbHost">Server / Host</label>
+          <input id="dbHost" placeholder="e.g. 34.xxx.xxx.xxx or db.example.com" autocomplete="off" spellcheck="false">
+        </div>
+        <div style="flex: 1; max-width: 80px;">
+          <label for="dbPort">Port</label>
+          <input id="dbPort" type="number" value="5432" min="1" max="65535">
+        </div>
       </div>
-      <div id="connectionDetails" class="subtitle" style="margin-top: 6px;">
-        Connect to discover Kylas CRM entities and fields.
+
+      <label for="dbDatabase">Database Name</label>
+      <input id="dbDatabase" placeholder="e.g. kylas_crm" autocomplete="off" spellcheck="false">
+
+      <label for="dbUsername">Username</label>
+      <input id="dbUsername" placeholder="e.g. postgres" autocomplete="off" spellcheck="false">
+
+      <label for="dbPassword">Password</label>
+      <input id="dbPassword" type="password" placeholder="••••••••" autocomplete="new-password">
+
+      <label for="dbSslMode">SSL Mode</label>
+      <select id="dbSslMode">
+        <option value="require" selected>Require (SSL Enabled)</option>
+        <option value="disable">Disable (No SSL)</option>
+      </select>
+
+      <div style="display: flex; gap: 8px; margin-top: 14px;">
+        <button type="button" class="btn btn-secondary" id="btnTestConn" onclick="testConnection()">Test Connection</button>
+        <button type="button" class="btn" id="btnSaveConnect" onclick="saveAndConnect()">Connect Database</button>
+      </div>
+      <div id="connectionHelp" class="subtitle" style="margin-top: 8px;">
+        Credentials are encrypted securely and never stored in Google Sheets.
+      </div>
+    </div>
+
+    <!-- Connected State Banner -->
+    <div id="connectedSection" class="connection-card" style="display: none; border-left: 4px solid var(--success-color);">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+            <span class="status-badge status-connected">CONNECTED</span>
+            <strong id="connectedDbName" style="font-size: 13px;">PostgreSQL</strong>
+          </div>
+          <p style="margin: 0; font-size: 11px; color: var(--success-color); font-weight: 500;">PostgreSQL connection successful.</p>
+          <p id="connectedHostInfo" class="subtitle" style="margin-top: 2px;">Host: db.example.com:5432</p>
+          <div id="discoveredStats" class="subtitle" style="margin-top: 6px; font-weight: 600; color: #174ea6;">
+            Schema discovered: <span id="discoveredEntities">0</span> entities, <span id="discoveredFields">0</span> fields
+          </div>
+          <button class="btn btn-sm" id="btnBuildReport" style="margin-top: 8px; width: auto;" onclick="switchMode('custom')">Build Report →</button>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="disconnectDatabase()" title="Disconnect and change credentials">Change</button>
       </div>
     </div>
 
@@ -426,6 +473,7 @@
       // APP STATE
       const state = {
         connectionId: "",
+        connectionInfo: null,
         catalog: null,
         mode: "preset", // 'preset' | 'custom'
         selectedEntityId: "",
@@ -446,20 +494,159 @@
         document.getElementById("alertBox").style.display = "none";
       }
 
-      function connectDatabase() {
-        const connId = document.getElementById("connectionId").value.trim();
-        if (!connId) return showAlert("Please enter a connection identifier.", "error");
+      function getConnectionInput() {
+        const host = document.getElementById("dbHost").value.trim();
+        const portStr = document.getElementById("dbPort").value.trim();
+        const database = document.getElementById("dbDatabase").value.trim();
+        const username = document.getElementById("dbUsername").value.trim();
+        const password = document.getElementById("dbPassword").value;
+        const sslMode = (document.getElementById("dbSslMode") || {}).value || "require";
+        const ssl = sslMode === "require";
 
-        state.connectionId = connId;
+        if (!host) {
+          showAlert("Please enter Server / Host.", "error");
+          document.getElementById("dbHost").focus();
+          return null;
+        }
+        const port = parseInt(portStr, 10);
+        if (isNaN(port) || port < 1 || port > 65535) {
+          showAlert("Please enter a valid Port (1-65535).", "error");
+          document.getElementById("dbPort").focus();
+          return null;
+        }
+        if (!database) {
+          showAlert("Please enter Database Name.", "error");
+          document.getElementById("dbDatabase").focus();
+          return null;
+        }
+        if (!username) {
+          showAlert("Please enter Username.", "error");
+          document.getElementById("dbUsername").focus();
+          return null;
+        }
+        if (!password) {
+          showAlert("Please enter Password.", "error");
+          document.getElementById("dbPassword").focus();
+          return null;
+        }
+
+        return { host, port, database, username, password, ssl, sslMode };
+      }
+
+      function testConnection() {
+        hideAlert();
+        const input = getConnectionInput();
+        if (!input) return;
+
+        const btnTest = document.getElementById("btnTestConn");
+        const btnSave = document.getElementById("btnSaveConnect");
+        btnTest.disabled = true;
+        btnSave.disabled = true;
+
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-loading";
+        badge.textContent = "Testing…";
+        showAlert("Testing connection to PostgreSQL (" + input.host + ":" + input.port + ")…", "info");
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            btnTest.disabled = false;
+            btnSave.disabled = false;
+            badge.className = "status-badge status-disconnected";
+            badge.textContent = "Not Connected";
+            const versionMsg = res && res.serverVersion ? " (Server: " + res.serverVersion + ")" : "";
+            showAlert("✓ Connection test successful! Database is reachable" + versionMsg + ". Click 'Connect Database' to proceed.", "success");
+          })
+          .withFailureHandler(function(err) {
+            btnTest.disabled = false;
+            btnSave.disabled = false;
+            badge.className = "status-badge status-disconnected";
+            badge.textContent = "Error";
+            showAlert("Connection test failed: " + err.message, "error");
+          })
+          .testPostgresConnectionFromSidebar(input);
+      }
+
+      function saveAndConnect() {
+        hideAlert();
+        const input = getConnectionInput();
+        if (!input) return;
+
+        const btnTest = document.getElementById("btnTestConn");
+        const btnSave = document.getElementById("btnSaveConnect");
+        btnTest.disabled = true;
+        btnSave.disabled = true;
+
         const badge = document.getElementById("connectionBadge");
         badge.className = "status-badge status-loading";
         badge.textContent = "Connecting…";
-        showAlert("Fetching semantic catalog for connection: " + connId + "…", "info");
+        showAlert("Connecting and registering database connection securely…", "info");
 
+        google.script.run
+          .withSuccessHandler(function(connection) {
+            btnTest.disabled = false;
+            btnSave.disabled = false;
+            onConnectionCreated(connection);
+          })
+          .withFailureHandler(function(err) {
+            btnTest.disabled = false;
+            btnSave.disabled = false;
+            badge.className = "status-badge status-disconnected";
+            badge.textContent = "Error";
+            showAlert("Connection failed: " + err.message, "error");
+          })
+          .createPostgresConnectionFromSidebar(input);
+      }
+
+      function onConnectionCreated(connection) {
+        state.connectionId = connection.connectionId || connection.id;
+        state.connectionInfo = connection;
+
+        // Clear sensitive password from memory/DOM input
+        const passEl = document.getElementById("dbPassword");
+        if (passEl) passEl.value = "";
+
+        // Transition UI to connected state
+        document.getElementById("connectionFormSection").style.display = "none";
+        document.getElementById("connectedSection").style.display = "block";
+        document.getElementById("connectedDbName").textContent = connection.database || "PostgreSQL";
+        document.getElementById("connectedHostInfo").textContent = (connection.host || "") + ":" + (connection.port || 5432);
+
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-loading";
+        badge.textContent = "Loading…";
+
+        showAlert("Connected successfully! Discovering PostgreSQL / CRM schema…", "info");
+
+        // Automatically fetch semantic catalog using the internal generated ID
         google.script.run
           .withSuccessHandler(onCatalogLoaded)
           .withFailureHandler(onCatalogError)
-          .getSemanticCatalogFromSidebar(connId);
+          .getSemanticCatalogFromSidebar(state.connectionId);
+      }
+
+      function disconnectDatabase() {
+        state.connectionId = "";
+        state.connectionInfo = null;
+        state.catalog = null;
+        state.selectedEntityId = "";
+        state.selectedFields = [];
+        state.filters = [];
+        state.sorting = [];
+
+        document.getElementById("connectedSection").style.display = "none";
+        document.getElementById("connectionFormSection").style.display = "block";
+        document.getElementById("navTabs").style.display = "none";
+        document.getElementById("presetPanel").style.display = "none";
+        document.getElementById("builderSection").style.display = "none";
+        document.getElementById("previewResultsPanel").style.display = "none";
+        document.getElementById("devDiagnostics").style.display = "none";
+
+        const badge = document.getElementById("connectionBadge");
+        badge.className = "status-badge status-disconnected";
+        badge.textContent = "Not Connected";
+
+        hideAlert();
       }
 
       function onCatalogLoaded(catalog) {
@@ -468,10 +655,23 @@
 
         const badge = document.getElementById("connectionBadge");
         badge.className = "status-badge status-connected";
-        badge.textContent = catalog.database || "Connected";
+        badge.textContent = "Connected";
 
-        document.getElementById("connectionDetails").textContent = 
-          "Catalog loaded (" + (catalog.entities ? catalog.entities.length : 0) + " entities available).";
+        // Count total fields discovered across all entities
+        let entityCount = catalog.entities ? catalog.entities.length : 0;
+        let fieldCount = 0;
+        if (catalog.entities && Array.isArray(catalog.entities)) {
+          catalog.entities.forEach(function(e) {
+            if (e.fields && Array.isArray(e.fields)) {
+              fieldCount += e.fields.length;
+            }
+          });
+        }
+
+        const entEl = document.getElementById("discoveredEntities");
+        if (entEl) entEl.textContent = entityCount;
+        const fldEl = document.getElementById("discoveredFields");
+        if (fldEl) fldEl.textContent = fieldCount;
 
         document.getElementById("navTabs").style.display = "flex";
         renderPresets();
@@ -484,7 +684,7 @@
         badge.className = "status-badge status-disconnected";
         badge.textContent = "Error";
 
-        showAlert("Connection/Catalog Error: " + error.message, "error");
+        showAlert("Failed to load catalog: " + error.message, "error");
       }
 
       function switchMode(mode) {
@@ -510,12 +710,27 @@
         state.catalog.templates.forEach(template => {
           const row = document.createElement("div");
           row.className = "item-row";
+          
+          const isCompatible = template.compatible !== false;
+          let statusHtml = "";
+          let actionBtn = "";
+
+          if (isCompatible) {
+            statusHtml = '<div style="margin-top:4px;"><span class="status-pill status-ready" style="font-size:10px;">✓ Compatible (17 Columns)</span></div>';
+            actionBtn = `<button class="btn btn-sm btn-primary" onclick="applyPreset('${template.id}')">Use Preset</button>`;
+          } else {
+            const missing = (template.missingFields || []).join(", ");
+            statusHtml = `<div style="margin-top:4px;"><span class="status-pill" style="font-size:10px; background:#fff3cd; color:#856404; border:1px solid #ffeeba;">⚠ Incompatible: Missing fields: ${escapeHtml(missing)}</span></div>`;
+            actionBtn = `<button class="btn btn-sm" disabled style="opacity:0.5; cursor:not-allowed;" title="Missing required database fields: ${escapeHtml(missing)}">Unavailable</button>`;
+          }
+
           row.innerHTML = `
-            <div class="item-info">
+            <div class="item-info" style="flex:1;">
               <span class="item-title">${escapeHtml(template.name)}</span>
               <span class="item-subtitle">${escapeHtml(template.description || "Preset Report")}</span>
+              ${statusHtml}
             </div>
-            <button class="btn btn-sm" onclick="applyPreset('${template.id}')">Use Preset</button>
+            ${actionBtn}
           `;
           list.appendChild(row);
         });
@@ -525,11 +740,17 @@
         const template = state.catalog.templates.find(t => t.id === templateId);
         if (!template) return;
 
+        if (template.compatible === false) {
+          const missing = (template.missingFields || []).join(", ");
+          showAlert("Cannot use preset: incompatible with connected database. Missing fields: " + missing, "error");
+          return;
+        }
+
         switchMode("custom");
         document.getElementById("entitySelect").value = template.primaryEntityId;
         onEntityChange();
 
-        // Populate fields from template
+        // Populate fields from template with explicit aliases
         state.selectedFields = template.fields.map(f => ({
           fieldId: f.fieldId,
           displayName: f.displayName,
@@ -538,7 +759,7 @@
         }));
 
         renderSelectedFields();
-        showAlert("Loaded preset: " + template.name, "success");
+        showAlert("Loaded preset: " + template.name + " (" + template.fields.length + " columns ready)", "success");
       }
 
       // ENTITY & FIELD SELECTION
@@ -902,7 +1123,7 @@
           rootEntityId: state.selectedEntityId,
           selectedFields: state.selectedFields.map(sf => ({
             fieldId: sf.fieldId,
-            alias: sf.alias !== sf.displayName ? sf.alias : undefined,
+            alias: sf.alias || sf.displayName || undefined,
             relationshipPathId: sf.relationshipPathId
           })),
           filters: state.filters.map(f => ({

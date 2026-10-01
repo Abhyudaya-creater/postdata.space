@@ -15,7 +15,7 @@ gcloud run deploy "$SERVICE" \
   --region "$REGION" \
   --service-account "$RUNTIME_SA" \
   --no-invoker-iam-check \
-  --set-env-vars "NODE_ENV=production,POSTDATA_GOOGLE_OIDC_AUDIENCE=$POSTDATA_GOOGLE_OIDC_AUDIENCE" \
+  --set-env-vars "NODE_ENV=production,GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT,POSTDATA_GOOGLE_OIDC_AUDIENCE=$POSTDATA_GOOGLE_OIDC_AUDIENCE" \
   --timeout 120 \
   --min 0 \
   --max 10

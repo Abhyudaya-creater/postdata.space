@@ -5,6 +5,7 @@ import {
   KylasSemanticCatalogBuilder,
   inferSemanticType,
 } from "../services/api/src/semantic/kylas-catalog-builder.js";
+import { sampleSchemaCatalog as fullSampleSchemaCatalog } from "./fixtures/sample-schema.js";
 
 describe("inferSemanticType", () => {
   test("infers picklist when column is picklist name", () => {
@@ -559,7 +560,7 @@ describe("KylasSemanticCatalogBuilder", () => {
   });
 
   test("includes the Amura 17-column report as an acceptance template", () => {
-    const catalog = KylasSemanticCatalogBuilder.build(sampleSchemaCatalog);
+    const catalog = KylasSemanticCatalogBuilder.build(fullSampleSchemaCatalog);
     const amuraTemplate = catalog.templates.find((t) => t.id === "template_amura_17_leads");
 
     assert.ok(amuraTemplate);

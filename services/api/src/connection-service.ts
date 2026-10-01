@@ -5,17 +5,18 @@ import type {
   StoredConnectionMetadata,
 } from "./connection-store.js";
 import { validatePostgresConnection, type PostgresConnectionInput } from "./connection.js";
-import { testPostgresConnection } from "./postgres.js";
+import { testPostgresConnection, type TestConnectionResult } from "./postgres.js";
 
 export type CreateConnectionResult =
   | { ok: true; connection: StoredConnectionMetadata }
-  | { ok: false; status: 400 | 503; error: string; details?: string[] };
+  | { ok: false; status: 400 | 503; error: string; message?: string; details?: string[] };
 
 export async function createConnection(
   input: unknown,
   ownerSubject: string,
   metadataStore: ConnectionMetadataStore,
   secretStore: SecretStore,
+  connectionTester: (input: PostgresConnectionInput) => Promise<TestConnectionResult> = testPostgresConnection,
 ): Promise<CreateConnectionResult> {
   const validation = validatePostgresConnection(input);
   if (!validation.valid) {
@@ -26,8 +27,8 @@ export async function createConnection(
   const connectionId = crypto.randomUUID();
   const secretRef = buildSecretReference(connectionId);
 
-  const testResult = await testPostgresConnection(connectionInput);
-  if (!testResult.ok) return { ok: false, status: 503, error: testResult.code };
+  const testResult = await connectionTester(connectionInput);
+  if (!testResult.ok) return { ok: false, status: 503, error: testResult.code, message: testResult.message };
 
   await secretStore.put(secretRef, connectionInput.password);
 

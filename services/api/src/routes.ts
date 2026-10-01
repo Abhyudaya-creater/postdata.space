@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
-import { validatePostgresConnection } from "./connection.js";
-import { testPostgresConnection } from "./postgres.js";
+import { validatePostgresConnection, type PostgresConnectionInput } from "./connection.js";
+import { testPostgresConnection, type TestConnectionResult } from "./postgres.js";
 import { createConnection, resolveStoredConnection } from "./connection-service.js";
 import { FirestoreConnectionMetadataStore } from "./connection-store.js";
 import { GoogleSecretManagerStore, EnvironmentSecretStore } from "./secret-store.js";
@@ -28,7 +28,11 @@ export function getMetadataStore(): ConnectionMetadataStore {
 export function getSecretStore(): SecretStore {
   if (!defaultSecretStore) {
     const project = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
-    defaultSecretStore = project ? new GoogleSecretManagerStore(project) : new EnvironmentSecretStore();
+    if (project || process.env.NODE_ENV === "production" || process.env.K_SERVICE) {
+      defaultSecretStore = new GoogleSecretManagerStore(project);
+    } else {
+      defaultSecretStore = new EnvironmentSecretStore();
+    }
   }
   return defaultSecretStore;
 }
@@ -51,15 +55,26 @@ export async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(raw);
 }
 
-export async function handleTestConnection(body: unknown) {
+export async function handleTestConnection(
+  body: unknown,
+  connectionTester: (input: PostgresConnectionInput) => Promise<TestConnectionResult> = testPostgresConnection,
+) {
   const validation = validatePostgresConnection(body);
   if (!validation.valid) {
     return { status: 400, body: { error: "VALIDATION_ERROR", details: validation.errors } };
   }
 
-  const result = await testPostgresConnection(validation.value);
+  const result = await connectionTester(validation.value);
   if (!result.ok) return { status: 503, body: { error: result.code, message: result.message } };
-  return { status: 200, body: result };
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      message: result.message || "Connection successful.",
+      database: validation.value.database,
+      ...(result.serverVersion ? { serverVersion: result.serverVersion } : {}),
+    },
+  };
 }
 
 export async function handleCreateConnection(
@@ -67,17 +82,46 @@ export async function handleCreateConnection(
   user: AuthenticatedUser,
   mStore: ConnectionMetadataStore = getMetadataStore(),
   sStore: SecretStore = getSecretStore(),
+  connectionTester: (input: PostgresConnectionInput) => Promise<TestConnectionResult> = testPostgresConnection,
 ) {
-  const result = await createConnection(body, user.subject, mStore, sStore);
+  const result = await createConnection(body, user.subject, mStore, sStore, connectionTester);
   if (!result.ok) {
     return {
       status: result.status,
-      body: { error: result.error, ...(result.details ? { details: result.details } : {}) },
+      body: {
+        error: result.error,
+        ...(result.message ? { message: result.message } : {}),
+        ...(result.details ? { details: result.details } : {}),
+      },
     };
   }
 
   const { ownerSubject: _ownerSubject, ...safeConnection } = result.connection;
-  return { status: 201, body: safeConnection };
+  return {
+    status: 201,
+    body: {
+      ...safeConnection,
+      connectionId: safeConnection.id,
+      status: "connected",
+      sslMode: safeConnection.ssl ? "require" : "disable",
+    },
+  };
+}
+
+export async function handleListConnections(
+  user: AuthenticatedUser,
+  mStore: ConnectionMetadataStore = getMetadataStore(),
+) {
+  const connections = await mStore.listByOwner(user.subject);
+  return {
+    status: 200,
+    body: connections.map(({ ownerSubject: _ownerSubject, ...safe }) => ({
+      ...safe,
+      connectionId: safe.id,
+      status: "connected",
+      sslMode: safe.ssl ? "require" : "disable",
+    })),
+  };
 }
 
 export async function handleQueryReport(

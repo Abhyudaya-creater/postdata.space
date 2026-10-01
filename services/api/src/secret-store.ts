@@ -27,17 +27,22 @@ import { SecretManagerServiceClient } from "@google-cloud/secret-manager";
 
 export class GoogleSecretManagerStore implements SecretStore {
   private readonly client = new SecretManagerServiceClient();
-  private readonly projectId: string;
+  private projectId: string;
 
   constructor(projectId = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? "") {
-    if (!projectId) {
-      throw new Error("GOOGLE_CLOUD_PROJECT is required for Secret Manager.");
-    }
     this.projectId = projectId;
   }
 
+  private async getProjectId(): Promise<string> {
+    if (!this.projectId) {
+      this.projectId = await this.client.getProjectId();
+    }
+    return this.projectId;
+  }
+
   async put(secretRef: string, secret: string): Promise<void> {
-    const parent = `projects/${this.projectId}`;
+    const projectId = await this.getProjectId();
+    const parent = `projects/${projectId}`;
     const secretName = `${parent}/secrets/${secretRef}`;
 
     try {
@@ -63,8 +68,9 @@ export class GoogleSecretManagerStore implements SecretStore {
   }
 
   async get(secretRef: string): Promise<string> {
+    const projectId = await this.getProjectId();
     const [version] = await this.client.accessSecretVersion({
-      name: `projects/${this.projectId}/secrets/${secretRef}/versions/latest`,
+      name: `projects/${projectId}/secrets/${secretRef}/versions/latest`,
     });
 
     const data = version.payload?.data;

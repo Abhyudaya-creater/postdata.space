@@ -4,7 +4,12 @@ import type { PostgresConnectionInput } from "./connection.js";
 const DEFAULT_CONNECTION_TIMEOUT_MS = 5_000;
 
 export type TestConnectionResult =
-  | { ok: true; message: string }
+  | {
+      ok: true;
+      message: string;
+      serverVersion?: string;
+      database?: string;
+    }
   | {
       ok: false;
       code:
@@ -65,8 +70,14 @@ export async function testPostgresConnection(
 
   try {
     await client.connect();
-    await client.query("SELECT 1");
-    return { ok: true, message: "PostgreSQL connection successful." };
+    const versionRes = await client.query("SHOW server_version");
+    const serverVersion = versionRes.rows[0]?.server_version || "PostgreSQL";
+    return {
+      ok: true,
+      message: "Connection successful.",
+      serverVersion,
+      database: input.database,
+    };
   } catch (error) {
     return classifyPostgresError(error);
   } finally {

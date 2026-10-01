@@ -95,11 +95,12 @@ async function runReportQueryInternal(
   // 3. Validate report definition against semantic catalog
   const validation = ReportValidator.validate(definition, catResult.catalog);
   if (!validation.valid) {
+    const errorDetails = validation.errors.map((e) => e.message).join("; ");
     return {
       ok: false,
       status: 400,
       error: "VALIDATION_ERROR",
-      message: "Report definition failed validation against semantic catalog.",
+      message: `Report definition failed validation against semantic catalog: ${errorDetails}`,
       details: validation.errors,
     };
   }

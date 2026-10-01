@@ -29,6 +29,10 @@ export interface ConnectionMetadataStore {
   ): Promise<StoredConnectionMetadata>;
 
   get(id: string, ownerSubject: string): Promise<StoredConnectionMetadata | null>;
+
+  listByOwner(ownerSubject: string): Promise<StoredConnectionMetadata[]>;
+
+  delete(id: string, ownerSubject: string): Promise<boolean>;
 }
 
 export class InMemoryConnectionMetadataStore implements ConnectionMetadataStore {
@@ -54,6 +58,19 @@ export class InMemoryConnectionMetadataStore implements ConnectionMetadataStore 
   async get(id: string, ownerSubject: string): Promise<StoredConnectionMetadata | null> {
     const record = this.records.get(id);
     return record?.ownerSubject === ownerSubject ? record : null;
+  }
+
+  async listByOwner(ownerSubject: string): Promise<StoredConnectionMetadata[]> {
+    return Array.from(this.records.values()).filter(
+      (record) => record.ownerSubject === ownerSubject,
+    );
+  }
+
+  async delete(id: string, ownerSubject: string): Promise<boolean> {
+    const record = this.records.get(id);
+    if (!record || record.ownerSubject !== ownerSubject) return false;
+    this.records.delete(id);
+    return true;
   }
 }
 
@@ -82,5 +99,17 @@ export class FirestoreConnectionMetadataStore implements ConnectionMetadataStore
     if (!snapshot.exists) return null;
     const data = snapshot.data() as StoredConnectionMetadata;
     return data.ownerSubject === ownerSubject ? data : null;
+  }
+
+  async listByOwner(ownerSubject: string): Promise<StoredConnectionMetadata[]> {
+    const snapshot = await this.collection.where("ownerSubject", "==", ownerSubject).get();
+    return snapshot.docs.map((doc) => doc.data() as StoredConnectionMetadata);
+  }
+
+  async delete(id: string, ownerSubject: string): Promise<boolean> {
+    const record = await this.get(id, ownerSubject);
+    if (!record) return false;
+    await this.collection.doc(id).delete();
+    return true;
   }
 }

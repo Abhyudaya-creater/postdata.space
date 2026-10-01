@@ -83,6 +83,7 @@ export type ReportTemplateField = {
   displayName: string;
   entityId: string;
   relationshipPathId?: string | undefined;
+  canonicalId?: string | undefined;
 };
 
 export type ReportTemplate = {
@@ -91,6 +92,9 @@ export type ReportTemplate = {
   description: string;
   primaryEntityId: string;
   fields: ReportTemplateField[];
+  compatible?: boolean | undefined;
+  missingFields?: string[] | undefined;
+  incompatibilityReason?: string | undefined;
 };
 
 export type SemanticCatalog = {

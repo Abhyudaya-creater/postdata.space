@@ -13,4 +13,8 @@ gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
   --member="serviceAccount:$RUNTIME_SA" \
   --role="roles/secretmanager.secretAccessor"
 
+gcloud projects add-iam-policy-binding "$GOOGLE_CLOUD_PROJECT" \
+  --member="serviceAccount:$RUNTIME_SA" \
+  --role="roles/secretmanager.editor"
+
 echo "Granted runtime least-privilege roles to $RUNTIME_SA"

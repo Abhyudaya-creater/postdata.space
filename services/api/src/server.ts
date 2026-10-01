@@ -6,6 +6,7 @@ import {
   handleExecuteReport,
   handleGetDiscoveryCatalog,
   handleGetSemanticCatalog,
+  handleListConnections,
   handlePostDiscoveryCatalog,
   handlePostSemanticCatalog,
   handlePreviewReport,
@@ -102,6 +103,11 @@ const server = createServer((request, response) => {
 
   if (request.method === "POST" && path === "/api/v1/connections") {
     void handleProtected(request, response, handleCreateConnection);
+    return;
+  }
+
+  if (request.method === "GET" && path === "/api/v1/connections") {
+    void handleProtectedGet(request, response, async (_query, user) => handleListConnections(user));
     return;
   }
 

@@ -1,19 +1,21 @@
-const SCRIPT_PROPERTIES = PropertiesService.getScriptProperties();
-
 function getPostdataConfig_() {
-  const props = SCRIPT_PROPERTIES;
+  const props = PropertiesService.getScriptProperties();
   return {
     baseUrl: (props.getProperty("POSTDATA_API_BASE_URL") || "").replace(/\/$/, "")
   };
 }
 
-function onOpen() {
+function onOpen(e) {
   SpreadsheetApp.getUi()
-    .createMenu("Postdata")
+    .createAddonMenu()
     .addItem("Open Postdata", "showSidebar")
     .addSeparator()
     .addItem("Check API", "checkPostdataApi")
     .addToUi();
+}
+
+function onInstall(e) {
+  onOpen(e);
 }
 
 function showSidebar() {
@@ -25,12 +27,28 @@ function showSidebar() {
 function checkPostdataApi() {
   const config = getPostdataConfig_();
   if (!config.baseUrl) {
-    SpreadsheetApp.getUi().alert("Set POSTDATA_API_BASE_URL in Script Properties.");
+    const errorMsg = "Set POSTDATA_API_BASE_URL in Script Properties.";
+    console.log(JSON.stringify({ error: "MISSING_CONFIG", message: errorMsg }));
+    try {
+      SpreadsheetApp.getUi().alert(errorMsg);
+    } catch (_) {}
     return;
   }
 
   const response = fetchPostdata_("/health", "get");
-  SpreadsheetApp.getUi().alert("Postdata API: HTTP " + response.getResponseCode());
+  const status = response.getResponseCode();
+  const body = response.getContentText();
+
+  console.log(JSON.stringify({
+    status: status,
+    body: body
+  }));
+
+  try {
+    SpreadsheetApp.getUi().alert("Postdata API: HTTP " + status);
+  } catch (_) {
+    // Standalone Apps Script editor execution has no UI context; console.log above outputs the diagnostic result.
+  }
 }
 
 function checkPostdataApiFromSidebar() {
@@ -41,6 +59,42 @@ function checkPostdataApiFromSidebar() {
   const code = response.getResponseCode();
   if (code < 200 || code >= 300) throw new Error("Postdata API returned HTTP " + code);
   return "Postdata API is reachable.";
+}
+
+function testPostgresConnectionFromSidebar(connectionInput) {
+  if (!connectionInput || typeof connectionInput !== "object") {
+    throw new Error("Invalid database connection details.");
+  }
+  const response = fetchPostdata_("/api/v1/connections/test", "post", connectionInput);
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    const errorDetails = Array.isArray(body.details) && body.details.length
+      ? body.details.join("; ")
+      : "";
+    throw new Error(errorDetails || body.message || body.error || "PostgreSQL connection test failed.");
+  }
+
+  return body;
+}
+
+function createPostgresConnectionFromSidebar(connectionInput) {
+  if (!connectionInput || typeof connectionInput !== "object") {
+    throw new Error("Invalid database connection details.");
+  }
+  const response = fetchPostdata_("/api/v1/connections", "post", connectionInput);
+  const code = response.getResponseCode();
+  const body = parseJson_(response.getContentText());
+
+  if (code < 200 || code >= 300) {
+    const errorDetails = Array.isArray(body.details) && body.details.length
+      ? body.details.join("; ")
+      : "";
+    throw new Error(errorDetails || body.message || body.error || "Failed to create PostgreSQL connection.");
+  }
+
+  return body;
 }
 
 function getSemanticCatalogFromSidebar(connectionId) {
@@ -63,7 +117,14 @@ function previewPostdataReportFromSidebar(request) {
   const body = parseJson_(response.getContentText());
 
   if (code < 200 || code >= 300) {
-    throw new Error(body.message || body.error || "Report preview failed.");
+    let errorMsg = body.message || body.error || "Report preview failed.";
+    if (Array.isArray(body.details) && body.details.length) {
+      const details = body.details.map(function(d) {
+        return d.message || d.field || JSON.stringify(d);
+      }).join("; ");
+      errorMsg += " (" + details + ")";
+    }
+    throw new Error(errorMsg);
   }
 
   return body;
@@ -76,7 +137,14 @@ function executePostdataReportFromSidebar(request) {
   const body = parseJson_(response.getContentText());
 
   if (code < 200 || code >= 300) {
-    throw new Error(body.message || body.error || "Report execution failed.");
+    let errorMsg = body.message || body.error || "Report execution failed.";
+    if (Array.isArray(body.details) && body.details.length) {
+      const details = body.details.map(function(d) {
+        return d.message || d.field || JSON.stringify(d);
+      }).join("; ");
+      errorMsg += " (" + details + ")";
+    }
+    throw new Error(errorMsg);
   }
 
   return body;

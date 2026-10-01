@@ -14,6 +14,10 @@ import {
   KNOWN_CORE_FIELDS,
   KNOWN_KYLAS_ENTITIES,
 } from "./kylas-definitions.js";
+import {
+  CANONICAL_AMURA_17_LEADS_PRESET,
+  resolvePresetTemplate,
+} from "./preset-resolver.js";
 
 /**
  * Infers semantic data type for custom or unmapped fields.
@@ -218,39 +222,67 @@ export class KylasSemanticCatalogBuilder {
       const sourceTable = allTables.find((t) => t.name === entity.physicalSource.table);
       if (!sourceTable) continue;
 
+      // Group relationships by target table to disambiguate multiple foreign keys to the same entity
+      const relsByTargetTable = new Map<string, typeof sourceTable.relationships>();
       for (const rel of sourceTable.relationships) {
-        const targetEntity = entityByTableName.get(rel.to.table);
+        const list = relsByTargetTable.get(rel.to.table) ?? [];
+        list.push(rel);
+        relsByTargetTable.set(rel.to.table, list);
+      }
+
+      for (const [targetTable, rels] of relsByTargetTable.entries()) {
+        const targetEntity = entityByTableName.get(targetTable);
         if (!targetEntity) continue;
 
-        const fromCol = rel.from.columns[0];
-        const toCol = rel.to.columns[0];
-        if (!fromCol || !toCol) continue;
+        // Determine which relationship should take the canonical primary id `${entity.id}->${targetEntity.id}`
+        // If one of the foreign keys is owner_id, that is always the primary relationship (e.g. lead->user).
+        // Otherwise, the first relationship takes the primary id.
+        const ownerRelIndex = rels.findIndex((r) => r.from.columns[0]?.includes("owner"));
+        const primaryIndex = ownerRelIndex !== -1 ? ownerRelIndex : 0;
 
-        let relDisplayName = targetEntity.displayName;
-        if (fromCol.includes("owner")) relDisplayName = `${entity.displayName} Owner`;
-        else if (fromCol.includes("stage")) relDisplayName = `${entity.displayName} Stage`;
-        else if (fromCol.includes("pipeline")) relDisplayName = `${entity.displayName} Pipeline`;
-        else if (fromCol.includes("company")) relDisplayName = `${entity.displayName} Company`;
+        for (let i = 0; i < rels.length; i += 1) {
+          const rel = rels[i];
+          if (!rel) continue;
+          const fromCol = rel.from.columns[0];
+          const toCol = rel.to.columns[0];
+          if (!fromCol || !toCol) continue;
 
-        const relPath: SemanticRelationshipPath = {
-          id: `${entity.id}->${targetEntity.id}`,
-          fromEntityId: entity.id,
-          toEntityId: targetEntity.id,
-          displayName: relDisplayName,
-          joinType: "left",
-          cardinality: rel.cardinality,
-          confidence: "verified",
-          steps: [
-            {
-              fromTable: sourceTable.name,
-              fromColumn: fromCol,
-              toTable: rel.to.table,
-              toColumn: toCol,
-            },
-          ],
-        };
+          let relDisplayName = targetEntity.displayName;
+          if (fromCol.includes("owner")) relDisplayName = `${entity.displayName} Owner`;
+          else if (fromCol.includes("stage")) relDisplayName = `${entity.displayName} Stage`;
+          else if (fromCol.includes("pipeline")) relDisplayName = `${entity.displayName} Pipeline`;
+          else if (fromCol.includes("company")) relDisplayName = `${entity.displayName} Company`;
+          else if (fromCol.includes("created_by")) relDisplayName = `${entity.displayName} Created By`;
+          else if (fromCol.includes("updated_by")) relDisplayName = `${entity.displayName} Updated By`;
+          else if (fromCol.includes("converted_by")) relDisplayName = `${entity.displayName} Converted By`;
+          else if (fromCol.includes("imported_by")) relDisplayName = `${entity.displayName} Imported By`;
 
-        entity.relationships.push(relPath);
+          // Disambiguate path ID: primary takes ${entity.id}->${targetEntity.id}, others get _via_${fromCol}
+          const pathId =
+            i === primaryIndex
+              ? `${entity.id}->${targetEntity.id}`
+              : `${entity.id}->${targetEntity.id}_via_${fromCol}`;
+
+          const relPath: SemanticRelationshipPath = {
+            id: pathId,
+            fromEntityId: entity.id,
+            toEntityId: targetEntity.id,
+            displayName: relDisplayName,
+            joinType: "left",
+            cardinality: rel.cardinality,
+            confidence: "verified",
+            steps: [
+              {
+                fromTable: sourceTable.name,
+                fromColumn: fromCol,
+                toTable: rel.to.table,
+                toColumn: toCol,
+              },
+            ],
+          };
+
+          entity.relationships.push(relPath);
+        }
       }
     }
 
@@ -316,60 +348,22 @@ export class KylasSemanticCatalogBuilder {
       });
     }
 
-    // Step 5: Report Acceptance Template (Amura 17-column report)
+    // Step 5: Report Acceptance Template (Amura 17-column report) resolved against current catalog
     const templates: ReportTemplate[] = [];
 
     if (leadEntity) {
-      templates.push({
-        id: "template_amura_17_leads",
-        name: "Amura Leads Performance Report",
-        description: "Verified 17-column standard marketing performance report template.",
-        primaryEntityId: "lead",
-        fields: [
-          { fieldId: "lead.id", displayName: "Lead ID", entityId: "lead" },
-          { fieldId: "lead.created_at", displayName: "Created At", entityId: "lead" },
-          { fieldId: "lead.first_name", displayName: "First Name", entityId: "lead" },
-          { fieldId: "lead.last_name", displayName: "Last Name", entityId: "lead" },
-          { fieldId: "lead.phone_numbers", displayName: "Phone Numbers", entityId: "lead" },
-          { fieldId: "lead.emails", displayName: "Emails", entityId: "lead" },
-          { fieldId: "lead.city", displayName: "City", entityId: "lead" },
-          { fieldId: "lead.state", displayName: "State", entityId: "lead" },
-          { fieldId: "lead.source_name", displayName: "Lead Source", entityId: "lead" },
-          { fieldId: "lead.medium_name", displayName: "Lead Medium", entityId: "lead" },
-          { fieldId: "lead.campaign_name", displayName: "Campaign Name", entityId: "lead" },
-          { fieldId: "lead.sub_source", displayName: "Sub Source", entityId: "lead" },
-          {
-            fieldId: "user.first_name",
-            displayName: "Owner First Name",
-            entityId: "user",
-            relationshipPathId: "lead->user",
-          },
-          {
-            fieldId: "user.last_name",
-            displayName: "Owner Last Name",
-            entityId: "user",
-            relationshipPathId: "lead->user",
-          },
-          {
-            fieldId: "pipeline.name",
-            displayName: "Pipeline Name",
-            entityId: "pipeline",
-            relationshipPathId: "lead->pipeline",
-          },
-          {
-            fieldId: "pipeline_stage.name",
-            displayName: "Pipeline Stage Name",
-            entityId: "pipeline_stage",
-            relationshipPathId: "lead->pipeline_stage",
-          },
-          {
-            fieldId: "deal.name",
-            displayName: "Converted Deal Name",
-            entityId: "deal",
-            relationshipPathId: "lead->deal_via_conversion",
-          },
-        ],
-      });
+      const interimCatalog: SemanticCatalog = {
+        catalogVersion: "1.0.0",
+        generatedAt: new Date().toISOString(),
+        database: schemaCatalog.database,
+        sourceConnector: "postgresql",
+        adapter: "kylas-crm",
+        entities: entities.sort((a, b) => a.id.localeCompare(b.id)),
+        templates: [],
+      };
+
+      const resolvedAmura = resolvePresetTemplate(CANONICAL_AMURA_17_LEADS_PRESET, interimCatalog);
+      templates.push(resolvedAmura);
     }
 
     return {

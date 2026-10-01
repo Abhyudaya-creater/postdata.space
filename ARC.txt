@@ -1,0 +1,44 @@
+                    GOOGLE CLOUD
+                         │
+                         ▼
+                  ┌─────────────┐
+                  │   Postdata  │
+                  │   Frontend  │
+                  └──────┬──────┘
+                         │
+                         ▼
+                ┌─────────────────┐
+                │ Postdata API    │
+                │ Cloud Run       │
+                └────────┬────────┘
+                         │
+          ┌──────────────┼──────────────┐
+          ▼              ▼              ▼
+   Connection       Semantic       AI Analyst
+     Manager          Engine
+          │              │              │
+          │              │         Vertex AI
+          │              │
+          ▼              ▼
+     PostgreSQL      Catalog
+      databases      /metadata
+                         │
+                         ▼
+                 Report Planner
+                         │
+                         ▼
+                  SQL Generator
+                         │
+                         ▼
+                   SQL Security
+                         │
+                         ▼
+                  Query Executor
+                         │
+              ┌──────────┴──────────┐
+              ▼                     ▼
+           Table                  Chart
+              │                     │
+              └──────────┬──────────┘
+                         ▼
+                    Google Sheets
