@@ -3,9 +3,78 @@ import { validateReadOnlySql } from "../../../../packages/sql-safety/src/policy.
 
 export class SqlRenderer {
   static render(plan: QueryPlan, overFetchLimit = true): string {
+    // 0. CTE (Common Table Expressions) for Multi-Fact Pre-Aggregation
+    const cteClauses: string[] = [];
+    if (plan.ctes && plan.ctes.length > 0) {
+      for (const cte of plan.ctes) {
+        const cteSelects = cte.selects.map((s) => {
+          let expr = `"${s.columnName}"`;
+          if (s.aggregation) {
+            switch (s.aggregation) {
+              case "count":
+                expr = `COUNT("${s.columnName}")`;
+                break;
+              case "count_distinct":
+                expr = `COUNT(DISTINCT "${s.columnName}")`;
+                break;
+              case "sum":
+                expr = `SUM("${s.columnName}")`;
+                break;
+              case "avg":
+                expr = `AVG("${s.columnName}")`;
+                break;
+              case "min":
+                expr = `MIN("${s.columnName}")`;
+                break;
+              case "max":
+                expr = `MAX("${s.columnName}")`;
+                break;
+            }
+          }
+          return `${expr} AS "${s.alias}"`;
+        });
+
+        cteSelects.unshift(`"${cte.joinColumn}" AS "_join_key"`);
+
+        cteClauses.push(
+          `"${cte.alias}" AS (\n  SELECT\n    ${cteSelects.join(",\n    ")}\n  FROM "${cte.sourceSchema}"."${cte.sourceTable}"\n  GROUP BY "${cte.joinColumn}"\n)`
+        );
+      }
+    }
+
     // 1. SELECT clause
     const selectCols = plan.selects.map((s) => {
-      return `"${s.tableAlias}"."${s.columnName}" AS "${s.columnAlias}"`;
+      const isCteCol = s.tableAlias.startsWith("agg_");
+      const colRef = `"${s.tableAlias}"."${s.columnName}"`;
+      let expr = colRef;
+
+      if (isCteCol) {
+        expr = `COALESCE(${colRef}, 0)`;
+      } else if (s.timeGrain) {
+        expr = `DATE_TRUNC('${s.timeGrain}', ${colRef})`;
+      } else if (s.aggregation) {
+        switch (s.aggregation) {
+          case "count":
+            expr = `COUNT(${colRef})`;
+            break;
+          case "count_distinct":
+            expr = `COUNT(DISTINCT ${colRef})`;
+            break;
+          case "sum":
+            expr = `SUM(${colRef})`;
+            break;
+          case "avg":
+            expr = `AVG(${colRef})`;
+            break;
+          case "min":
+            expr = `MIN(${colRef})`;
+            break;
+          case "max":
+            expr = `MAX(${colRef})`;
+            break;
+        }
+      }
+      return `${expr} AS "${s.columnAlias}"`;
     });
 
     const selectClause = `SELECT\n  ${selectCols.join(",\n  ")}`;
@@ -15,6 +84,16 @@ export class SqlRenderer {
 
     // 3. JOIN clauses
     const joinClauses: string[] = [];
+
+    // Add CTE joins if present
+    if (plan.ctes && plan.ctes.length > 0) {
+      for (const cte of plan.ctes) {
+        joinClauses.push(
+          `LEFT JOIN "${cte.alias}"\n  ON "${plan.rootTable.alias}"."${cte.foreignJoinColumn}" = "${cte.alias}"."_join_key"`
+        );
+      }
+    }
+
     for (const join of plan.joins) {
       const onPredicates = join.on.map(
         (pred) =>
@@ -72,23 +151,47 @@ export class SqlRenderer {
       }
     }
 
-    // 5. ORDER BY clause
-    const orderClauses: string[] = [];
-    for (const ord of plan.orderBy) {
-      orderClauses.push(`"${ord.tableAlias}"."${ord.columnName}" ${ord.direction}`);
+    // 5. GROUP BY clause
+    const groupByClauses: string[] = [];
+    if (plan.groupBy && plan.groupBy.length > 0) {
+      for (const gb of plan.groupBy) {
+        const colRef = `"${gb.tableAlias}"."${gb.columnName}"`;
+        if (gb.timeGrain) {
+          groupByClauses.push(`DATE_TRUNC('${gb.timeGrain}', ${colRef})`);
+        } else {
+          groupByClauses.push(colRef);
+        }
+      }
     }
 
-    // 6. LIMIT & OFFSET
-    // We over-fetch by 1 to detect if results are truncated
+    // 6. ORDER BY clause
+    const orderClauses: string[] = [];
+    for (const ord of plan.orderBy) {
+      if (ord.columnAlias) {
+        orderClauses.push(`"${ord.columnAlias}" ${ord.direction}`);
+      } else if (ord.tableAlias && ord.columnName) {
+        orderClauses.push(`"${ord.tableAlias}"."${ord.columnName}" ${ord.direction}`);
+      }
+    }
+
+    // 7. LIMIT & OFFSET
     const fetchLimit = overFetchLimit ? plan.limit + 1 : plan.limit;
 
     // Assemble SQL
-    const parts = [selectClause, fromClause];
+    const parts: string[] = [];
+    if (cteClauses.length > 0) {
+      parts.push(`WITH\n${cteClauses.join(",\n")}`);
+    }
+    parts.push(selectClause);
+    parts.push(fromClause);
     if (joinClauses.length > 0) {
       parts.push(joinClauses.join("\n"));
     }
     if (whereClauses.length > 0) {
       parts.push(`WHERE ${whereClauses.join(" AND ")}`);
+    }
+    if (groupByClauses.length > 0) {
+      parts.push(`GROUP BY ${groupByClauses.join(", ")}`);
     }
     if (orderClauses.length > 0) {
       parts.push(`ORDER BY ${orderClauses.join(", ")}`);

@@ -12,8 +12,12 @@ import type {
   SemanticRelationshipPath,
 } from "../../../../packages/shared/src/semantic.js";
 
+import { resolveRelationshipPath } from "../../../../packages/shared/src/report-builder.js";
+
 const DEFAULT_LIMIT = 1_000;
 const MAX_LIMIT = 10_000;
+
+import type { MeasureAggregation, TimeGrain } from "../../../../packages/shared/src/ai.js";
 
 export type ValidationError = {
   code: string;
@@ -28,6 +32,9 @@ export type ResolvedField = {
   entity: SemanticEntity;
   field: SemanticField;
   relationshipPath?: SemanticRelationshipPath | undefined;
+  aggregation?: MeasureAggregation | undefined;
+  timeGrain?: TimeGrain | undefined;
+  isGroupBy?: boolean | undefined;
 };
 
 export type ResolvedFilter = {
@@ -40,11 +47,20 @@ export type ResolvedFilter = {
 };
 
 export type ResolvedSort = {
-  fieldId: string;
+  fieldId?: string | undefined;
+  alias?: string | undefined;
   direction: "asc" | "desc";
+  entity?: SemanticEntity | undefined;
+  field?: SemanticField | undefined;
+  relationshipPath?: SemanticRelationshipPath | undefined;
+};
+
+export type ResolvedGroupBy = {
+  fieldId: string;
   entity: SemanticEntity;
   field: SemanticField;
   relationshipPath?: SemanticRelationshipPath | undefined;
+  timeGrain?: TimeGrain | undefined;
 };
 
 export type ResolvedReport = {
@@ -53,6 +69,7 @@ export type ResolvedReport = {
   selectedFields: ResolvedField[];
   filters: ResolvedFilter[];
   sorting: ResolvedSort[];
+  groupBy?: ResolvedGroupBy[] | undefined;
   effectiveLimit: number;
   effectiveOffset: number;
 };
@@ -117,6 +134,7 @@ export class ReportValidator {
       fieldId: string,
       relationshipPathId?: string | undefined,
       contextField = "field",
+      isAggregated = false,
     ): { entity: SemanticEntity; field: SemanticField; relationshipPath?: SemanticRelationshipPath } | null {
       if (!fieldId || typeof fieldId !== "string") {
         errors.push({
@@ -140,6 +158,9 @@ export class ReportValidator {
       if (relationshipPathId) {
         relPath = nonNullRootEntity.relationships.find((r) => r.id === relationshipPathId);
         if (!relPath) {
+          relPath = resolveRelationshipPath(catalog, nonNullRootEntity.id, relationshipPathId);
+        }
+        if (!relPath) {
           errors.push({
             code: "UNKNOWN_RELATIONSHIP_PATH",
             message: `Relationship path '${relationshipPathId}' does not exist on entity '${nonNullRootEntity.id}'.`,
@@ -150,10 +171,10 @@ export class ReportValidator {
       } else {
         // Infer relationship path by prefix in fieldId (e.g. "user.first_name" -> "user")
         const parts = fieldId.split(".");
-        if (parts.length > 1 && parts[0] !== nonNullRootEntity.id) {
+        if (parts.length > 1 && parts[0] && parts[0] !== nonNullRootEntity.id) {
           const targetEntityId = parts[0];
-          const matchingPaths = nonNullRootEntity.relationships.filter((r) => r.toEntityId === targetEntityId);
-          if (matchingPaths.length === 0) {
+          relPath = resolveRelationshipPath(catalog, nonNullRootEntity.id, targetEntityId);
+          if (!relPath) {
             errors.push({
               code: "NO_RELATIONSHIP_PATH",
               message: `No relationship path exists from root entity '${nonNullRootEntity.id}' to '${targetEntityId}'.`,
@@ -161,15 +182,6 @@ export class ReportValidator {
             });
             return null;
           }
-          if (matchingPaths.length > 1) {
-            errors.push({
-              code: "AMBIGUOUS_RELATIONSHIP_PATH",
-              message: `Multiple relationship paths exist from root entity '${nonNullRootEntity.id}' to '${targetEntityId}'. Explicit relationshipPathId required.`,
-              field: contextField,
-            });
-            return null;
-          }
-          relPath = matchingPaths[0];
         }
       }
 
@@ -183,8 +195,8 @@ export class ReportValidator {
       }
 
       // ONE-TO-MANY SAFETY CHECK:
-      // Reject one-to-many or many-to-many relationships in Phase 1D
-      if (relPath.cardinality === "one-to-many" || relPath.cardinality === "many-to-many") {
+      // Reject one-to-many or many-to-many relationships in unaggregated table selections
+      if (!isAggregated && (relPath.cardinality === "one-to-many" || relPath.cardinality === "many-to-many")) {
         errors.push({
           code: "ONE_TO_MANY_RELATIONSHIP",
           message: `Relationship '${relPath.id}' has cardinality '${relPath.cardinality}'. One-to-many relationships without aggregation are not permitted in Phase 1D.`,
@@ -233,10 +245,12 @@ export class ReportValidator {
           continue;
         }
 
+        const isAggregated = Boolean((sel as Record<string, unknown>).aggregation);
         const resolved = resolveFieldReference(
           sel.fieldId,
           sel.relationshipPathId,
           `selectedFields[${i}]`,
+          isAggregated,
         );
 
         if (resolved) {

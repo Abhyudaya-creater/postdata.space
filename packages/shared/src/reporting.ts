@@ -1,5 +1,6 @@
 import type { Cardinality, FieldSensitivity } from "./discovery.js";
 import type { SemanticType } from "./semantic.js";
+import type { MeasureAggregation, TimeGrain, ReportSpec } from "./ai.js";
 
 export type ReportFilterOperator =
   | "equals"
@@ -33,6 +34,8 @@ export type ReportSelectedField = {
   fieldId: string;
   alias?: string | undefined;
   relationshipPathId?: string | undefined;
+  aggregation?: MeasureAggregation | undefined;
+  timeGrain?: TimeGrain | undefined;
 };
 
 export type ReportDefinition = {
@@ -72,6 +75,8 @@ export type QueryPlanSelect = {
   columnName: string;
   dataType: string;
   semanticType: SemanticType;
+  aggregation?: MeasureAggregation | undefined;
+  timeGrain?: TimeGrain | undefined;
 };
 
 export type QueryPlanCondition = {
@@ -81,10 +86,30 @@ export type QueryPlanCondition = {
   paramIndexes: number[];
 };
 
-export type QueryPlanOrderBy = {
+export type QueryPlanGroupBy = {
   tableAlias: string;
   columnName: string;
+  timeGrain?: TimeGrain | undefined;
+};
+
+export type QueryPlanOrderBy = {
+  tableAlias?: string | undefined;
+  columnName?: string | undefined;
+  columnAlias?: string | undefined;
   direction: "ASC" | "DESC";
+};
+
+export type QueryPlanCte = {
+  alias: string;
+  sourceSchema: string;
+  sourceTable: string;
+  joinColumn: string;
+  foreignJoinColumn: string;
+  selects: Array<{
+    columnName: string;
+    alias: string;
+    aggregation?: MeasureAggregation | undefined;
+  }>;
 };
 
 export type QueryPlan = {
@@ -94,9 +119,11 @@ export type QueryPlan = {
     alias: string;
     entityId: string;
   };
+  ctes?: QueryPlanCte[] | undefined;
   joins: QueryPlanJoin[];
   selects: QueryPlanSelect[];
   where: QueryPlanCondition[];
+  groupBy?: QueryPlanGroupBy[] | undefined;
   orderBy: QueryPlanOrderBy[];
   limit: number;
   offset?: number | undefined;
@@ -149,4 +176,25 @@ export type ReportExecutionRequest = {
 export type ReportPreviewRequest = {
   connectionId: string;
   reportDefinition: ReportDefinition;
+};
+
+export type StoredReport = {
+  id: string;
+  ownerSubject: string;
+  connectionId: string;
+  name: string;
+  spec: ReportSpec;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateStoredReportInput = {
+  connectionId: string;
+  name: string;
+  spec: ReportSpec;
+};
+
+export type UpdateStoredReportInput = {
+  name?: string | undefined;
+  spec?: ReportSpec | undefined;
 };

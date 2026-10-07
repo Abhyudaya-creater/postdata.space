@@ -4,6 +4,7 @@ import {
   handleTestConnection,
   handleCreateConnection,
   handleListConnections,
+  handleDeleteConnection,
   handleGetSemanticCatalog,
   handlePreviewReport,
 } from "../services/api/src/routes.js";
@@ -24,6 +25,10 @@ class MockSecretStore implements SecretStore {
     const val = this.secrets.get(secretRef);
     if (!val) throw new Error("Secret not found");
     return val;
+  }
+
+  async delete(secretRef: string): Promise<void> {
+    this.secrets.delete(secretRef);
   }
 
   has(secretRef: string): boolean {
@@ -327,6 +332,86 @@ describe("Connection API, Multi-Tenancy & Validation", () => {
         error: "CONNECTION_NOT_FOUND",
         message: "Connection was not found.",
       });
+    });
+  });
+
+  describe("DELETE /api/v1/connections/:id", () => {
+    test("returns 400 when connection ID is invalid or empty", async () => {
+      const metadataStore = new InMemoryConnectionMetadataStore();
+      const secretStore = new MockSecretStore();
+
+      const res = await handleDeleteConnection("", testUser, metadataStore, secretStore);
+      assert.equal(res.status, 400);
+      assert.equal((res.body as { error: string }).error, "VALIDATION_ERROR");
+    });
+
+    test("successfully deletes connection metadata and Secret Manager secret reference", async () => {
+      const metadataStore = new InMemoryConnectionMetadataStore();
+      const secretStore = new MockSecretStore();
+      const mockTester = async (): Promise<TestConnectionResult> => ({ ok: true, message: "ok" });
+
+      // 1. Create connection
+      const createRes = await handleCreateConnection(validConnectionPayload, testUser, metadataStore, secretStore, mockTester);
+      assert.equal(createRes.status, 201);
+      const connId = (createRes.body as { id: string }).id;
+      const secretRef = buildSecretReference(connId);
+
+      // Verify metadata and secret exist
+      assert.ok(await metadataStore.get(connId, testUser.subject) !== null);
+      assert.ok(secretStore.has(secretRef));
+
+      // 2. Delete connection
+      const deleteRes = await handleDeleteConnection(connId, testUser, metadataStore, secretStore);
+      assert.equal(deleteRes.status, 200);
+      assert.deepEqual(deleteRes.body, {
+        ok: true,
+        message: "Connection disconnected and removed successfully.",
+      });
+
+      // 3. Verify metadata and secret are cleanly removed
+      assert.equal(await metadataStore.get(connId, testUser.subject), null);
+      assert.equal(secretStore.has(secretRef), false);
+    });
+
+    test("owner isolation: unauthorized user cannot delete another user's connection and receives 404", async () => {
+      const metadataStore = new InMemoryConnectionMetadataStore();
+      const secretStore = new MockSecretStore();
+      const mockTester = async (): Promise<TestConnectionResult> => ({ ok: true, message: "ok" });
+
+      // User A creates connection
+      const createRes = await handleCreateConnection(validConnectionPayload, testUser, metadataStore, secretStore, mockTester);
+      const connId = (createRes.body as { id: string }).id;
+      const secretRef = buildSecretReference(connId);
+
+      // User B attempts to delete User A's connection
+      const deleteRes = await handleDeleteConnection(connId, otherUser, metadataStore, secretStore);
+      assert.equal(deleteRes.status, 404);
+      assert.deepEqual(deleteRes.body, {
+        error: "NOT_FOUND",
+        message: "Connection not found or access denied.",
+      });
+
+      // Verify User A's metadata and secret are intact
+      assert.ok(await metadataStore.get(connId, testUser.subject) !== null);
+      assert.ok(secretStore.has(secretRef));
+    });
+
+    test("stale deleted connection cannot be used for subsequent queries or reports", async () => {
+      const metadataStore = new InMemoryConnectionMetadataStore();
+      const secretStore = new MockSecretStore();
+      const mockTester = async (): Promise<TestConnectionResult> => ({ ok: true, message: "ok" });
+
+      const createRes = await handleCreateConnection(validConnectionPayload, testUser, metadataStore, secretStore, mockTester);
+      const connId = (createRes.body as { id: string }).id;
+
+      // Delete connection
+      await handleDeleteConnection(connId, testUser, metadataStore, secretStore);
+
+      // Verify semantic catalog returns 404
+      const query = new URLSearchParams(`connectionId=${connId}`);
+      const catalogRes = await handleGetSemanticCatalog(query, testUser, metadataStore, secretStore);
+      assert.equal(catalogRes.status, 404);
+      assert.equal((catalogRes.body as { error: string }).error, "CONNECTION_NOT_FOUND");
     });
   });
 });

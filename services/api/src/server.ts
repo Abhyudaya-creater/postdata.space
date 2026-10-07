@@ -3,6 +3,7 @@ import { health } from "./health.js";
 import {
   authenticateRequest,
   handleCreateConnection,
+  handleDeleteConnection,
   handleExecuteReport,
   handleGetDiscoveryCatalog,
   handleGetSemanticCatalog,
@@ -12,6 +13,16 @@ import {
   handlePreviewReport,
   handleQueryReport,
   handleTestConnection,
+  handleAiRecommend,
+  handleAiQuery,
+  handleCreateReport,
+  handleListReports,
+  handleGetReport,
+  handleUpdateReport,
+  handleDeleteReport,
+  handlePostAiChat,
+  handleCreatePostAiConversation,
+  handleListPostAiConversations,
   readJsonBody,
 } from "./routes.js";
 import type { AuthenticatedUser } from "./auth.js";
@@ -111,6 +122,16 @@ const server = createServer((request, response) => {
     return;
   }
 
+  const connectionIdMatch = path.match(/^\/api\/v1\/connections\/([a-zA-Z0-9_-]+)$/);
+  const matchedConnectionId = connectionIdMatch?.[1];
+  if (matchedConnectionId && !["test"].includes(matchedConnectionId)) {
+    const connectionId = matchedConnectionId;
+    if (request.method === "DELETE") {
+      void handleProtected(request, response, (_body, user) => handleDeleteConnection(connectionId, user));
+      return;
+    }
+  }
+
   if (request.method === "POST" && path === "/api/v1/reports/query") {
     void handleProtected(request, response, handleQueryReport);
     return;
@@ -124,6 +145,34 @@ const server = createServer((request, response) => {
   if (request.method === "POST" && path === "/api/v1/reports/execute") {
     void handleProtected(request, response, handleExecuteReport);
     return;
+  }
+
+  if (request.method === "GET" && path === "/api/v1/reports") {
+    void handleProtectedGet(request, response, (query, user) => handleListReports(query, user));
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/reports") {
+    void handleProtected(request, response, handleCreateReport);
+    return;
+  }
+
+  const reportIdMatch = path.match(/^\/api\/v1\/reports\/([a-zA-Z0-9_-]+)$/);
+  const matchedReportId = reportIdMatch?.[1];
+  if (matchedReportId && !["query", "preview", "execute"].includes(matchedReportId)) {
+    const reportId = matchedReportId;
+    if (request.method === "GET") {
+      void handleProtectedGet(request, response, (_query, user) => handleGetReport(reportId, user));
+      return;
+    }
+    if (request.method === "PUT") {
+      void handleProtected(request, response, (body, user) => handleUpdateReport(reportId, body, user));
+      return;
+    }
+    if (request.method === "DELETE") {
+      void handleProtected(request, response, (_body, user) => handleDeleteReport(reportId, user));
+      return;
+    }
   }
 
   if (request.method === "GET" && path === "/api/v1/discovery/catalog") {
@@ -146,6 +195,31 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.method === "POST" && path === "/api/v1/ai/recommend") {
+    void handleProtected(request, response, handleAiRecommend);
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/ai/query") {
+    void handleProtected(request, response, handleAiQuery);
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/postai/chat") {
+    void handleProtected(request, response, handlePostAiChat);
+    return;
+  }
+
+  if (request.method === "POST" && path === "/api/v1/postai/conversations") {
+    void handleProtected(request, response, handleCreatePostAiConversation);
+    return;
+  }
+
+  if (request.method === "GET" && path === "/api/v1/postai/conversations") {
+    void handleProtectedGet(request, response, handleListPostAiConversations);
+    return;
+  }
+
   if (request.method === "GET" && path === "/") {
     sendJson(response, 200, {
       service: "postdata-api",
@@ -154,6 +228,13 @@ const server = createServer((request, response) => {
         "/health",
         "POST /api/v1/connections/test",
         "POST /api/v1/connections",
+        "GET /api/v1/connections",
+        "DELETE /api/v1/connections/:id",
+        "GET /api/v1/reports",
+        "POST /api/v1/reports",
+        "GET /api/v1/reports/:id",
+        "PUT /api/v1/reports/:id",
+        "DELETE /api/v1/reports/:id",
         "POST /api/v1/reports/query",
         "POST /api/v1/reports/preview",
         "POST /api/v1/reports/execute",
@@ -161,6 +242,9 @@ const server = createServer((request, response) => {
         "POST /api/v1/discovery/catalog",
         "GET /api/v1/semantic/catalog",
         "POST /api/v1/semantic/catalog",
+        "POST /api/v1/ai/recommend",
+        "POST /api/v1/ai/query",
+        "POST /api/v1/postai/chat",
       ],
       auth: "Google OIDC ID token required for protected endpoints",
     });

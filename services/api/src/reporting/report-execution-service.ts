@@ -2,6 +2,7 @@ import { Client } from "pg";
 import type { ConnectionMetadataStore } from "../connection-store.js";
 import type { SecretStore } from "../secret-store.js";
 import { resolveStoredConnection } from "../connection-service.js";
+import { classifyPostgresError } from "../postgres.js";
 import { discoverSemanticCatalog } from "../semantic/semantic-service.js";
 import type {
   QueryPlan,
@@ -11,7 +12,9 @@ import type {
   ReportPreviewColumn,
   ReportPreviewResult,
 } from "../../../../packages/shared/src/reporting.js";
-import { ReportValidator } from "./report-validator.js";
+import type { ReportSpec } from "../../../../packages/shared/src/ai.js";
+import { ReportValidator, type ResolvedReport } from "./report-validator.js";
+import { ReportSpecCompiler } from "../ai/reportspec-compiler.js";
 import { QueryPlanner } from "./query-planner.js";
 import { SqlRenderer } from "./sql-renderer.js";
 
@@ -57,13 +60,13 @@ type RunReportInternalResult =
 
 /**
  * Shared internal execution engine that resolves connection and catalog,
- * validates the declarative ReportDefinition, builds the QueryPlan, renders
+ * validates the declarative ReportDefinition or ReportSpec, builds the QueryPlan, renders
  * parameterized safe SQL, and executes against PostgreSQL inside a read-only transaction.
  */
 async function runReportQueryInternal(
   connectionId: string,
   userSubject: string,
-  definition: ReportDefinition,
+  definitionOrSpec: ReportDefinition | ReportSpec,
   mStore: ConnectionMetadataStore,
   sStore: SecretStore,
   timeoutMs: number,
@@ -92,21 +95,38 @@ async function runReportQueryInternal(
     };
   }
 
-  // 3. Validate report definition against semantic catalog
-  const validation = ReportValidator.validate(definition, catResult.catalog);
-  if (!validation.valid) {
-    const errorDetails = validation.errors.map((e) => e.message).join("; ");
-    return {
-      ok: false,
-      status: 400,
-      error: "VALIDATION_ERROR",
-      message: `Report definition failed validation against semantic catalog: ${errorDetails}`,
-      details: validation.errors,
-    };
+  // 3. Validate / compile report definition or spec against semantic catalog
+  let resolved: ResolvedReport;
+  if ("primaryEntityId" in definitionOrSpec) {
+    const compilation = ReportSpecCompiler.compile(definitionOrSpec, catResult.catalog);
+    if (!compilation.valid) {
+      const errorDetails = compilation.errors.map((e) => e.message).join("; ");
+      return {
+        ok: false,
+        status: 400,
+        error: "VALIDATION_ERROR",
+        message: `Report specification failed validation against semantic catalog: ${errorDetails}`,
+        details: compilation.errors,
+      };
+    }
+    resolved = compilation.resolved;
+  } else {
+    const validation = ReportValidator.validate(definitionOrSpec, catResult.catalog);
+    if (!validation.valid) {
+      const errorDetails = validation.errors.map((e) => e.message).join("; ");
+      return {
+        ok: false,
+        status: 400,
+        error: "VALIDATION_ERROR",
+        message: `Report definition failed validation against semantic catalog: ${errorDetails}`,
+        details: validation.errors,
+      };
+    }
+    resolved = validation.resolved;
   }
 
   // 4. Plan the query (deterministic aliases, join de-duplication, parameterized filters)
-  const plan = QueryPlanner.plan(validation.resolved);
+  const plan = QueryPlanner.plan(resolved);
 
   // 5. Render SQL with read-only safety validation
   let renderedSql: string;
@@ -166,8 +186,19 @@ async function runReportQueryInternal(
       await client.query("ROLLBACK");
     } catch {}
 
-    const err = error as { code?: string; message?: string };
-    if (err.code === "57014") {
+    const err = error as { code?: string; message?: string; name?: string; routine?: string };
+    
+    // Safe structured logging for diagnostics (zero credentials/secrets)
+    console.error("Report database execution failed:", {
+      connectionId,
+      userSubject: userSubject ? `${userSubject.slice(0, 6)}...` : undefined,
+      code: err?.code,
+      errorName: err?.name,
+      message: err?.message ? err.message.slice(0, 200) : "unknown",
+      stage: "postgres_query",
+    });
+
+    if (err?.code === "57014") {
       return {
         ok: false,
         status: 504,
@@ -176,11 +207,37 @@ async function runReportQueryInternal(
       };
     }
 
+    // Check for PostgreSQL connection / network / TLS failures
+    if (
+      err?.code === "ETIMEDOUT" ||
+      err?.code === "ECONNREFUSED" ||
+      err?.code === "ENOTFOUND" ||
+      err?.code === "EAI_AGAIN" ||
+      err?.code === "28P01" ||
+      err?.code === "28000" ||
+      err?.code?.startsWith("SELF_SIGNED_") ||
+      err?.code?.startsWith("CERT_") ||
+      (err?.name === "Error" && /certificate|tls|ssl/i.test(err?.message || ""))
+    ) {
+      const classified = classifyPostgresError(error);
+      const status = classified.code === "AUTHENTICATION_FAILED" ? 401 : classified.code === "CONNECTION_TIMEOUT" ? 504 : 503;
+      return {
+        ok: false,
+        status,
+        error: classified.code,
+        message: `PostgreSQL connection failed: ${classified.message}`,
+      };
+    }
+
+    const safeMessage = err?.message && !/password|secret|token/i.test(err.message)
+      ? `Database query execution failed: ${err.message}`
+      : "Database query execution failed.";
+
     return {
       ok: false,
       status: 503,
       error: "QUERY_EXECUTION_FAILED",
-      message: "Database query execution failed.",
+      message: safeMessage,
     };
   } finally {
     try {
@@ -196,7 +253,7 @@ async function runReportQueryInternal(
 export async function executeReportPreview(
   connectionId: string,
   userSubject: string,
-  definition: ReportDefinition,
+  definitionOrSpec: ReportDefinition | ReportSpec,
   mStore: ConnectionMetadataStore,
   sStore: SecretStore,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -204,7 +261,7 @@ export async function executeReportPreview(
   const result = await runReportQueryInternal(
     connectionId,
     userSubject,
-    definition,
+    definitionOrSpec,
     mStore,
     sStore,
     timeoutMs,
@@ -259,7 +316,7 @@ export async function executeReportPreview(
 export async function executeReport(
   connectionId: string,
   userSubject: string,
-  definition: ReportDefinition,
+  definitionOrSpec: ReportDefinition | ReportSpec,
   mStore: ConnectionMetadataStore,
   sStore: SecretStore,
   timeoutMs = DEFAULT_TIMEOUT_MS,
@@ -267,7 +324,7 @@ export async function executeReport(
   const result = await runReportQueryInternal(
     connectionId,
     userSubject,
-    definition,
+    definitionOrSpec,
     mStore,
     sStore,
     timeoutMs,

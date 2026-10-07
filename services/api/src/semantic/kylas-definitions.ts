@@ -223,6 +223,14 @@ export const KNOWN_CORE_FIELDS: Record<string, Record<string, KnownFieldRule>> =
     name: { displayName: "Stage Name", semanticType: "text", isDefaultVisible: true },
     pipeline_id: { displayName: "Pipeline ID", semanticType: "identifier", isDefaultVisible: false },
   },
+  products: {
+    id: { displayName: "Product ID", semanticType: "identifier", isDefaultVisible: true },
+    name: { displayName: "Product Name", semanticType: "text", isDefaultVisible: true },
+    code: { displayName: "Product Code", semanticType: "text", isDefaultVisible: true },
+    price: { displayName: "Product Price", semanticType: "currency", isDefaultVisible: true },
+    deal_id: { displayName: "Deal ID", semanticType: "identifier", isDefaultVisible: false },
+    created_at: { displayName: "Created At", semanticType: "datetime", isDefaultVisible: true },
+  },
 };
 
 export const AMBIGUOUS_COLUMN_RULES: Record<string, Record<string, string>> = {

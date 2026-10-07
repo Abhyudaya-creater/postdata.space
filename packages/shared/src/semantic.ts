@@ -102,7 +102,7 @@ export type SemanticCatalog = {
   generatedAt: string; // ISO 8601
   database: string;
   sourceConnector: "postgresql";
-  adapter: "kylas-crm";
+  adapter: "kylas-crm" | "generic-postgresql" | (string & {});
   entities: SemanticEntity[];
   templates: ReportTemplate[];
 };

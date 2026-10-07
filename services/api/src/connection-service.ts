@@ -65,3 +65,24 @@ export async function resolveStoredConnection(
     ssl: metadata.ssl,
   };
 }
+
+export async function deleteStoredConnection(
+  connectionId: string,
+  ownerSubject: string,
+  metadataStore: ConnectionMetadataStore,
+  secretStore: SecretStore,
+): Promise<boolean> {
+  const metadata = await metadataStore.get(connectionId, ownerSubject);
+  if (!metadata) return false;
+
+  const deleted = await metadataStore.delete(connectionId, ownerSubject);
+  if (!deleted) return false;
+
+  if (typeof secretStore.delete === "function") {
+    try {
+      await secretStore.delete(metadata.secretRef);
+    } catch {}
+  }
+
+  return true;
+}

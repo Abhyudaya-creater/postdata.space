@@ -41,7 +41,7 @@ export class InMemoryConnectionMetadataStore implements ConnectionMetadataStore 
   async create(
     input: CreateConnectionMetadataInput,
     secretRef: string,
-    id = crypto.randomUUID(),
+    id: string = crypto.randomUUID(),
   ): Promise<StoredConnectionMetadata> {
     const now = new Date().toISOString();
     const record: StoredConnectionMetadata = {
@@ -80,7 +80,7 @@ export class FirestoreConnectionMetadataStore implements ConnectionMetadataStore
   async create(
     input: CreateConnectionMetadataInput,
     secretRef: string,
-    id = crypto.randomUUID(),
+    id: string = crypto.randomUUID(),
   ): Promise<StoredConnectionMetadata> {
     const now = new Date().toISOString();
     const record: StoredConnectionMetadata = {

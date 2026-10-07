@@ -1,6 +1,31 @@
 export interface SecretStore {
   put(secretRef: string, secret: string): Promise<void>;
   get(secretRef: string): Promise<string>;
+  delete?(secretRef: string): Promise<void>;
+}
+
+export class InMemorySecretStore implements SecretStore {
+  private readonly secrets = new Map<string, string>();
+
+  async put(secretRef: string, secret: string): Promise<void> {
+    this.secrets.set(secretRef, secret);
+  }
+
+  async get(secretRef: string): Promise<string> {
+    const value = this.secrets.get(secretRef);
+    if (!value) {
+      throw new Error("Requested database secret is not configured.");
+    }
+    return value;
+  }
+
+  async delete(secretRef: string): Promise<void> {
+    this.secrets.delete(secretRef);
+  }
+
+  has(secretRef: string): boolean {
+    return this.secrets.has(secretRef);
+  }
 }
 
 export class EnvironmentSecretStore implements SecretStore {
@@ -16,6 +41,10 @@ export class EnvironmentSecretStore implements SecretStore {
     }
 
     return value;
+  }
+
+  async delete(_secretRef: string): Promise<void> {
+    // Environment variables cannot be deleted permanently at runtime
   }
 }
 
@@ -77,5 +106,19 @@ export class GoogleSecretManagerStore implements SecretStore {
     if (!data) throw new Error("Database secret is empty.");
 
     return Buffer.isBuffer(data) ? data.toString("utf8") : Buffer.from(data).toString("utf8");
+  }
+
+  async delete(secretRef: string): Promise<void> {
+    const projectId = await this.getProjectId();
+    const secretName = `projects/${projectId}/secrets/${secretRef}`;
+    try {
+      await this.client.deleteSecret({ name: secretName });
+    } catch (error: unknown) {
+      const code = (error as { code?: number }).code;
+      if (code !== 5) {
+        // Log safe diagnostic without credentials
+        console.warn("Secret Manager deletion error for ref:", secretRef, error instanceof Error ? error.message : error);
+      }
+    }
   }
 }

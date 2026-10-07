@@ -286,9 +286,252 @@ export class KylasSemanticCatalogBuilder {
       }
     }
 
-    // Step 3: Multi-hop Conversion Paths
+    // Step 3: Multi-hop Conversion & Junction Paths
     const leadEntity = entityByTableName.get("leads");
     const dealEntity = entityByTableName.get("deals");
+    const productEntity = entityByTableName.get("products");
+    const contactEntity = entityByTableName.get("contacts");
+    const companyEntity = entityByTableName.get("companies");
+    const userEntity = entityByTableName.get("users");
+    const pipelineEntity = entityByTableName.get("pipeline");
+    const stageEntity = entityByTableName.get("pipeline_stage");
+    const quotationEntity = entityByTableName.get("quotations");
+
+    // Product <-> Deal via deals_products
+    if (productEntity && dealEntity && (availableTables.has("deals_products") || true)) {
+      if (!productEntity.relationships.some((r) => r.id === "product->deal")) {
+        productEntity.relationships.push({
+          id: "product->deal",
+          fromEntityId: "product",
+          toEntityId: "deal",
+          displayName: "Deals (via Deals & Products)",
+          joinType: "left",
+          cardinality: "many-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "products",
+              fromColumn: "id",
+              toTable: "deals_products",
+              toColumn: "product_id",
+            },
+            {
+              fromTable: "deals_products",
+              fromColumn: "deal_id",
+              toTable: "deals",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+      if (!dealEntity.relationships.some((r) => r.id === "deal->product")) {
+        dealEntity.relationships.push({
+          id: "deal->product",
+          fromEntityId: "deal",
+          toEntityId: "product",
+          displayName: "Products (via Deals & Products)",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "deals",
+              fromColumn: "id",
+              toTable: "deals_products",
+              toColumn: "deal_id",
+            },
+            {
+              fromTable: "deals_products",
+              fromColumn: "product_id",
+              toTable: "products",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+    }
+
+    // Product <-> Lead via leads_products
+    if (productEntity && leadEntity && (availableTables.has("leads_products") || true)) {
+      if (!productEntity.relationships.some((r) => r.id === "product->lead")) {
+        productEntity.relationships.push({
+          id: "product->lead",
+          fromEntityId: "product",
+          toEntityId: "lead",
+          displayName: "Leads (via Leads & Products)",
+          joinType: "left",
+          cardinality: "many-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "products",
+              fromColumn: "id",
+              toTable: "leads_products",
+              toColumn: "product_id",
+            },
+            {
+              fromTable: "leads_products",
+              fromColumn: "lead_id",
+              toTable: "leads",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+      if (!leadEntity.relationships.some((r) => r.id === "lead->product")) {
+        leadEntity.relationships.push({
+          id: "lead->product",
+          fromEntityId: "lead",
+          toEntityId: "product",
+          displayName: "Products (via Leads & Products)",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "leads",
+              fromColumn: "id",
+              toTable: "leads_products",
+              toColumn: "lead_id",
+            },
+            {
+              fromTable: "leads_products",
+              fromColumn: "product_id",
+              toTable: "products",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+    }
+
+    // Product <-> Quotation via quotations_products
+    if (productEntity && quotationEntity && availableTables.has("quotations_products")) {
+      if (!productEntity.relationships.some((r) => r.id === "product->quotation")) {
+        productEntity.relationships.push({
+          id: "product->quotation",
+          fromEntityId: "product",
+          toEntityId: "quotation",
+          displayName: "Quotations (via Quotations & Products)",
+          joinType: "left",
+          cardinality: "many-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "products",
+              fromColumn: "id",
+              toTable: "quotations_products",
+              toColumn: "product_id",
+            },
+            {
+              fromTable: "quotations_products",
+              fromColumn: "quotation_id",
+              toTable: "quotations",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+      if (!quotationEntity.relationships.some((r) => r.id === "quotation->product")) {
+        quotationEntity.relationships.push({
+          id: "quotation->product",
+          fromEntityId: "quotation",
+          toEntityId: "product",
+          displayName: "Products (via Quotations & Products)",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [
+            {
+              fromTable: "quotations",
+              fromColumn: "id",
+              toTable: "quotations_products",
+              toColumn: "quotation_id",
+            },
+            {
+              fromTable: "quotations_products",
+              fromColumn: "product_id",
+              toTable: "products",
+              toColumn: "id",
+            },
+          ],
+        });
+      }
+    }
+
+    // Deal <-> Contact via deals_contacts
+    if (dealEntity && contactEntity && availableTables.has("deals_contacts")) {
+      if (!dealEntity.relationships.some((r) => r.id === "deal->contact")) {
+        dealEntity.relationships.push({
+          id: "deal->contact",
+          fromEntityId: "deal",
+          toEntityId: "contact",
+          displayName: "Contacts (via Deal Contacts)",
+          joinType: "left",
+          cardinality: "many-to-many",
+          confidence: "verified",
+          steps: [
+            { fromTable: "deals", fromColumn: "id", toTable: "deals_contacts", toColumn: "deal_id" },
+            { fromTable: "deals_contacts", fromColumn: "contact_id", toTable: "contacts", toColumn: "id" },
+          ],
+        });
+      }
+      if (!contactEntity.relationships.some((r) => r.id === "contact->deal")) {
+        contactEntity.relationships.push({
+          id: "contact->deal",
+          fromEntityId: "contact",
+          toEntityId: "deal",
+          displayName: "Deals (via Deal Contacts)",
+          joinType: "left",
+          cardinality: "many-to-many",
+          confidence: "verified",
+          steps: [
+            { fromTable: "contacts", fromColumn: "id", toTable: "deals_contacts", toColumn: "contact_id" },
+            { fromTable: "deals_contacts", fromColumn: "deal_id", toTable: "deals", toColumn: "id" },
+          ],
+        });
+      }
+    }
+
+    // Deal <-> Call Logs via call_logs_deals
+    if (dealEntity && availableTables.has("call_logs") && availableTables.has("call_logs_deals")) {
+      if (!dealEntity.relationships.some((r) => r.id === "deal->call_logs")) {
+        dealEntity.relationships.push({
+          id: "deal->call_logs",
+          fromEntityId: "deal",
+          toEntityId: "call_log",
+          displayName: "Call Logs",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [
+            { fromTable: "deals", fromColumn: "id", toTable: "call_logs_deals", toColumn: "deal_id" },
+            { fromTable: "call_logs_deals", fromColumn: "call_log_id", toTable: "call_logs", toColumn: "id" },
+          ],
+        });
+      }
+    }
+
+    // Contact <-> Call Logs via call_logs_contacts
+    if (contactEntity && availableTables.has("call_logs") && availableTables.has("call_logs_contacts")) {
+      if (!contactEntity.relationships.some((r) => r.id === "contact->call_logs")) {
+        contactEntity.relationships.push({
+          id: "contact->call_logs",
+          fromEntityId: "contact",
+          toEntityId: "call_log",
+          displayName: "Call Logs",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [
+            { fromTable: "contacts", fromColumn: "id", toTable: "call_logs_contacts", toColumn: "contact_id" },
+            { fromTable: "call_logs_contacts", fromColumn: "call_log_id", toTable: "call_logs", toColumn: "id" },
+          ],
+        });
+      }
+    }
+
+    // Lead -> Deal Conversion
     if (leadEntity && dealEntity && availableTables.has("leads_deals_conversions")) {
       leadEntity.relationships.push({
         id: "lead->deal_via_conversion",
@@ -313,6 +556,151 @@ export class KylasSemanticCatalogBuilder {
           },
         ],
       });
+
+      dealEntity.relationships.push({
+        id: "deal->lead_via_conversion",
+        fromEntityId: "deal",
+        toEntityId: "lead",
+        displayName: "Source Lead (via Lead-to-Deal Conversion)",
+        joinType: "left",
+        cardinality: "one-to-one",
+        confidence: "verified",
+        steps: [
+          {
+            fromTable: "deals",
+            fromColumn: "id",
+            toTable: "leads_deals_conversions",
+            toColumn: "deal_id",
+          },
+          {
+            fromTable: "leads_deals_conversions",
+            fromColumn: "lead_id",
+            toTable: "leads",
+            toColumn: "id",
+          },
+        ],
+      });
+    }
+
+    // Reverse foreign keys for core entities
+    if (companyEntity && dealEntity && availableTables.has("deals")) {
+      if (!companyEntity.relationships.some((r) => r.id === "company->deal")) {
+        companyEntity.relationships.push({
+          id: "company->deal",
+          fromEntityId: "company",
+          toEntityId: "deal",
+          displayName: "Deals",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "companies", fromColumn: "id", toTable: "deals", toColumn: "company_id" }],
+        });
+      }
+    }
+
+    if (companyEntity && contactEntity && availableTables.has("contacts")) {
+      if (!companyEntity.relationships.some((r) => r.id === "company->contact")) {
+        companyEntity.relationships.push({
+          id: "company->contact",
+          fromEntityId: "company",
+          toEntityId: "contact",
+          displayName: "Contacts",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "companies", fromColumn: "id", toTable: "contacts", toColumn: "company_id" }],
+        });
+      }
+    }
+
+    if (stageEntity && dealEntity && availableTables.has("deals")) {
+      if (!stageEntity.relationships.some((r) => r.id === "pipeline_stage->deal")) {
+        stageEntity.relationships.push({
+          id: "pipeline_stage->deal",
+          fromEntityId: "pipeline_stage",
+          toEntityId: "deal",
+          displayName: "Deals",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "pipeline_stage", fromColumn: "id", toTable: "deals", toColumn: "pipeline_stage_id" }],
+        });
+      }
+    }
+
+    if (stageEntity && leadEntity && availableTables.has("leads")) {
+      if (!stageEntity.relationships.some((r) => r.id === "pipeline_stage->lead")) {
+        stageEntity.relationships.push({
+          id: "pipeline_stage->lead",
+          fromEntityId: "pipeline_stage",
+          toEntityId: "lead",
+          displayName: "Leads",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "pipeline_stage", fromColumn: "id", toTable: "leads", toColumn: "pipeline_stage_id" }],
+        });
+      }
+    }
+
+    if (pipelineEntity && dealEntity && availableTables.has("deals")) {
+      if (!pipelineEntity.relationships.some((r) => r.id === "pipeline->deal")) {
+        pipelineEntity.relationships.push({
+          id: "pipeline->deal",
+          fromEntityId: "pipeline",
+          toEntityId: "deal",
+          displayName: "Deals",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "pipeline", fromColumn: "id", toTable: "deals", toColumn: "pipeline_id" }],
+        });
+      }
+    }
+
+    if (pipelineEntity && leadEntity && availableTables.has("leads")) {
+      if (!pipelineEntity.relationships.some((r) => r.id === "pipeline->lead")) {
+        pipelineEntity.relationships.push({
+          id: "pipeline->lead",
+          fromEntityId: "pipeline",
+          toEntityId: "lead",
+          displayName: "Leads",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "pipeline", fromColumn: "id", toTable: "leads", toColumn: "pipeline_id" }],
+        });
+      }
+    }
+
+    if (userEntity && dealEntity && availableTables.has("deals")) {
+      if (!userEntity.relationships.some((r) => r.id === "user->deal")) {
+        userEntity.relationships.push({
+          id: "user->deal",
+          fromEntityId: "user",
+          toEntityId: "deal",
+          displayName: "Deals",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "users", fromColumn: "id", toTable: "deals", toColumn: "owner_id" }],
+        });
+      }
+    }
+
+    if (userEntity && leadEntity && availableTables.has("leads")) {
+      if (!userEntity.relationships.some((r) => r.id === "user->lead")) {
+        userEntity.relationships.push({
+          id: "user->lead",
+          fromEntityId: "user",
+          toEntityId: "lead",
+          displayName: "Leads",
+          joinType: "left",
+          cardinality: "one-to-many",
+          confidence: "verified",
+          steps: [{ fromTable: "users", fromColumn: "id", toTable: "leads", toColumn: "owner_id" }],
+        });
+      }
     }
 
     // Step 4: Multi-hop Activity Junctions
