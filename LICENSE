@@ -1,0 +1,63 @@
+PROPRIETARY SOURCE CODE LICENSE & LIMITED INTERNAL USE GRANT
+
+Copyright (c) 2026 Amit Desai (Postdata / Abhyudaya-creater).
+All Rights Reserved.
+
+================================================================================
+1. DEFINITIONS AND OWNERSHIP
+================================================================================
+"Software" refers to the computer software, source code, scripts, documentation, 
+and associated files comprising "Postdata" (including the Google Sheets add-on, 
+backend APIs, connectors, and report engines).
+
+"Licensor" refers to Amit Desai, the creator and sole copyright owner of the 
+Software.
+
+"Licensee" refers to the organization / company to which this repository is shared 
+for internal operational use.
+
+The Software is licensed, not sold. Licensor retains all title, ownership, 
+copyright, trade secrets, patents, and other intellectual property rights in and 
+to the Software, including any copies, modifications, or derivative works created 
+from it.
+
+================================================================================
+2. LIMITED INTERNAL USE GRANT
+================================================================================
+Licensor hereby grants Licensee a non-exclusive, non-transferable, non-sublicensable, 
+royalty-free license to:
+  (a) Review, compile, deploy, and execute the Software solely for Licensee's 
+      internal business operations and testing;
+  (b) Modify or adapt the source code strictly for Licensee's internal use.
+
+================================================================================
+3. RESTRICTIONS
+================================================================================
+Except as explicitly authorized in Section 2, Licensee and any recipient of this 
+source code shall NOT:
+  (a) Sell, resell, rent, lease, sublicense, distribute, or transfer the Software, 
+      in whole or in part, to any third party;
+  (b) Host, package, or offer the Software (or any derivative work) as a commercial 
+      Software-as-a-Service (SaaS), API service, or managed cloud product for external 
+      customers or third parties;
+  (c) Rebrand, white-label, or claim ownership or original authorship of the Software;
+  (d) Remove, alter, or obscure any copyright, trademark, or proprietary notices 
+      contained in the Software.
+
+================================================================================
+4. RESERVATION OF COMMERCIAL RIGHTS
+================================================================================
+Licensor explicitly reserves all rights to market, sell, distribute, commercialize, 
+and sublicense the Software on the internet, marketplaces (including Google Workspace 
+Marketplace), or via private commercial agreements to any third parties without 
+restriction or royalty obligation to Licensee.
+
+================================================================================
+5. NO WARRANTY & LIMITATION OF LIABILITY
+================================================================================
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS 
+FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE 
+LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION 
+OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE 
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
